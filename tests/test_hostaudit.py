@@ -64,7 +64,7 @@ def test_sudoers(tmp_path):
     p.write_text("# c\nDefaults env_reset\nalice ALL=(ALL) NOPASSWD: ALL\n"
                  "bob ALL=(ALL) NOPASSWD: /usr/bin/uptime\n")
     f = H.check_sudoers("h", [str(p)])
-    assert sorted(x.severity for x in f) == ["high", "medium"]
+    assert sorted(x.severity for x in f) == ["high", "low"]
 
 
 @posix_only
@@ -219,3 +219,15 @@ def test_one_failing_check_becomes_info_finding(monkeypatch):
     failed = [x for x in findings if x.check == "host.check_failed"]
     assert failed and failed[0].severity == "info"
     assert "kaboom" in failed[0].detail
+
+
+def test_sudo_classification():
+    c = H.classify_sudo_nopasswd
+    assert c("ALL") == "high"
+    assert c("/usr/sbin/openvas") == "low"
+    assert c("/usr/bin/uptime, /usr/bin/who") == "low"
+    assert c("/bin/bash") == "medium"            # shell
+    assert c("/usr/bin/vim /etc/x") == "medium"  # editor can spawn a shell
+    assert c("/usr/bin/systemctl restart *") == "medium"  # wildcard + risky
+    assert c("/usr/bin/tail -f /var/log/*") == "medium"   # wildcard
+    assert c("/usr/bin/uptime, ALL") == "high"

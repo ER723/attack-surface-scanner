@@ -1,0 +1,9 @@
+# Accepted-risk rules: <check-glob> [<target-glob>] [until=YYYY-MM-DD]
+# Suppressed findings are listed separately in the report, never silently lost.
+
+# Kali default: main user has passwordless sudo
+host.sudo.nopasswd  *:/etc/sudoers.d/kali-grant-root:*
+
+# Accept for all hosts until the next review
+host.ssh.x11
+host.net.accept_redirects  *  until=2027-06-30

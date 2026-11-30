@@ -53,6 +53,8 @@ class ScanResult:
     findings: list[Finding] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
     system: dict[str, Any] = field(default_factory=dict)
+    suppressed: list[Finding] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -66,4 +68,6 @@ class ScanResult:
                 self.findings, key=lambda f: -SEV_RANK[f.severity])],
             "errors": self.errors,
             "system": self.system,
+            "suppressed": [f.to_dict() for f in self.suppressed],
+            "notes": self.notes,
         }

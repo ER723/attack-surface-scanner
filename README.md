@@ -51,6 +51,27 @@ Exit codes: `0` ok, `2` findings at/above `--fail-on`, `64` bad input,
 Each run writes `report-<timestamp>.*` plus `latest.json` into the output
 directory; `latest.json` is the default baseline for the next run.
 
+## Accepted risks (ignore file)
+
+Known, accepted findings can be suppressed with `--ignore accepted.txt`:
+
+```text
+# <check-glob> [<target-glob>] [until=YYYY-MM-DD]
+host.ssh.x11
+host.sudo.nopasswd  *:/etc/sudoers.d/kali-grant-root:*
+host.net.accept_redirects  *  until=2027-06-30
+```
+
+Globs are shell-style. Suppressed findings are listed separately in the report
+(never silently lost) and do not count toward `--fail-on`. A rule with
+`until=` stops applying after that date so the risk resurfaces for review, and
+the report notes rules that expired or matched nothing. See
+`examples/ignore.example.txt`.
+
+Passwordless-sudo findings are graded by what the rule allows: `ALL` is high;
+wildcards, shells, editors and other command-runners are medium; a short list of
+specific commands is low.
+
 ## Notes & limitations
 
 - The host audit inspects only the machine it runs on. To audit another

@@ -31,6 +31,11 @@ def to_markdown(result: dict, diff: dict | None = None) -> str:
          "| Severity | Count |", "|---|---|"]
     for s in reversed(SEVERITIES):
         L.append(f"| {s} | {c.get(s, 0)} |")
+    if result.get("suppressed"):
+        L += ["", f"_{len(result['suppressed'])} finding(s) suppressed by the ignore "
+              "file (not counted above):_"]
+        L += [f"- [{f['severity']}] {f['target']}: {f['title']}"
+              for f in result["suppressed"]]
     if diff:
         L += ["", "## Changes since previous scan", "",
               f"- New findings: {len(diff['new_findings'])}",
@@ -55,6 +60,8 @@ def to_markdown(result: dict, diff: dict | None = None) -> str:
         L.append("")
     if result["errors"]:
         L += ["## Errors", ""] + [f"- {e}" for e in result["errors"]]
+    if result.get("notes"):
+        L += ["", "## Notes", ""] + [f"- {n}" for n in result["notes"]]
     return "\n".join(L)
 
 
@@ -87,9 +94,14 @@ td,th{{border:1px solid #ddd;padding:6px 8px;text-align:left;vertical-align:top}
 th{{background:#f4f6f7}}.chip{{color:#fff;padding:3px 10px;border-radius:12px;margin-right:6px}}</style>
 <h1>Attack Surface Report</h1>
 <p>Scope: {e(', '.join(result['scope']))}<br>{e(_sysline(result))}{e(result['started'])} &rarr; {e(result['finished'])}</p>
-<p>{chips}</p>{d}
+<p>{chips}</p>{d}{_sup(result)}
 <h2>Findings</h2><table><tr><th>Severity</th><th>Target</th><th>Issue</th><th>Remediation</th></tr>{rows}</table>
 <h2>Open ports</h2><table><tr><th>Host</th><th>Port</th><th>Service</th><th>Banner</th></tr>{ports}</table>"""
+
+
+def _sup(result: dict) -> str:
+    n = len(result.get("suppressed") or [])
+    return f"<p><i>{n} finding(s) suppressed by the ignore file.</i></p>" if n else ""
 
 
 def _sysline(result: dict) -> str:

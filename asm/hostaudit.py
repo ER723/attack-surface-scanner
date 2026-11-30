@@ -270,6 +270,30 @@ def check_accounts(host: str, passwd="/etc/passwd", shadow="/etc/shadow"
     return f
 
 
+def classify_sudo_nopasswd(commands: str) -> str:
+    """Severity for the command list that follows 'NOPASSWD:' in a sudoers rule.
+
+    ALL                                   -> high
+    wildcard, shell/interpreter/editor,
+    or a command that can run others      -> medium
+    specific, non-wildcard commands only  -> low
+    """
+    risky = DANGEROUS_SUID | {"sudoedit", "systemctl", "su", "chmod", "chown",
+                              "mount", "apt", "apt-get", "dpkg", "pip", "pip3",
+                              "make", "ssh", "scp", "ftp", "git", "openssl"}
+    sev = "low"
+    for cmd in commands.split(","):
+        cmd = cmd.strip()
+        if not cmd:
+            continue
+        if cmd.split()[0].lstrip("!") == "ALL":
+            return "high"
+        exe = cmd.split()[0]
+        if "*" in cmd or os.path.basename(exe) in risky:
+            sev = "medium"
+    return sev
+
+
 def check_sudoers(host: str, paths=None) -> list[Finding]:
     f: list[Finding] = []
     paths = paths or ["/etc/sudoers"] + [
@@ -279,11 +303,16 @@ def check_sudoers(host: str, paths=None) -> list[Finding]:
             s = line.split("#", 1)[0].strip()
             if "NOPASSWD" in s and not s.startswith("Defaults"):
                 who = s.split()[0]
-                sev = "high" if "ALL" in s.split("NOPASSWD", 1)[1] else "medium"
-                f.append(Finding("host.sudo.nopasswd", sev,
-                                 f"{host}:{p}:{who}",
-                                 f"Passwordless sudo for {who}", s[:120],
-                                 "Require a password or restrict to specific commands."))
+                cmds = s.split("NOPASSWD", 1)[1].lstrip(": ")
+                sev = classify_sudo_nopasswd(cmds)
+                if sev == "low":
+                    title = f"Passwordless sudo for {who}, limited to specific commands"
+                    rem = "Confirm the listed commands cannot be used to gain a shell."
+                else:
+                    title = f"Passwordless sudo for {who}"
+                    rem = "Require a password or restrict to specific, non-shell commands."
+                f.append(Finding("host.sudo.nopasswd", sev, f"{host}:{p}:{who}",
+                                 title, s[:120], rem))
     return f
 
 

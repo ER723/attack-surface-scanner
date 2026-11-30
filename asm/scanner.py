@@ -26,6 +26,7 @@ class Options:
     strict_ip_scope: bool = False  # only scan resolved IPs that are in scope
     local: bool = False            # also audit the local system
     network: bool = True           # False => host audit only
+    ignore_rules: list = field(default_factory=list)  # asm.ignore.Rule
 
 
 def _now() -> str:
@@ -40,9 +41,7 @@ def run_scan(scope: Scope | None, opt: Options) -> ScanResult:
         res.system, host_findings = hostaudit.audit_local()
         res.findings += host_findings
     if not opt.network or scope is None:
-        res.findings = _dedupe(res.findings)
-        res.finished = _now()
-        return res
+        return _finish(res, opt)
     targets: dict[str, list[str]] = {}   # name -> ips
 
     # ---- 1. Discovery ------------------------------------------------
@@ -111,7 +110,16 @@ def run_scan(scope: Scope | None, opt: Options) -> ScanResult:
                 res.errors.append(f"{ip}: {e!r}")
 
     res.open_ports.sort(key=lambda p: (p.host, p.port))
+    return _finish(res, opt)
+
+
+def _finish(res: ScanResult, opt: Options) -> ScanResult:
     res.findings = _dedupe(res.findings)
+    if opt.ignore_rules:
+        from . import ignore
+        res.findings, res.suppressed, notes = ignore.apply(
+            res.findings, opt.ignore_rules)
+        res.notes += notes
     res.finished = _now()
     return res
 

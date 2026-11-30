@@ -48,6 +48,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("-o", "--output-dir", default="asm-output")
     p.add_argument("-f", "--format", default="json,md,html",
                    help="comma list of json,md,html,sarif")
+    p.add_argument("--ignore", metavar="FILE",
+                   help="accepted-risk file: '<check-glob> [<target-glob>] [until=DATE]' "
+                        "per line; matches are listed as suppressed, not reported")
     p.add_argument("--baseline", help="previous JSON report to diff against")
     p.add_argument("--fail-on", choices=SEVERITIES,
                    help="exit 2 if any finding at/above this severity (CI use)")
@@ -84,6 +87,10 @@ def _once(args, scope: Scope | None, opt: Options, baseline_path: str | None) ->
 
     c = report.summary(res)
     print("summary: " + ", ".join(f"{s}={c.get(s, 0)}" for s in reversed(SEVERITIES)))
+    if res["suppressed"]:
+        print(f"suppressed by ignore file: {len(res['suppressed'])}")
+    for n in res["notes"]:
+        print(f"note: {n}")
     if diff:
         print(f"diff: +{len(diff['new_findings'])} new findings, "
               f"-{len(diff['resolved_findings'])} resolved, "
@@ -114,13 +121,23 @@ def main(argv: list[str] | None = None) -> int:
               "to confirm you have permission to test them.", file=sys.stderr)
         return 77
 
+    rules = []
+    if args.ignore:
+        from . import ignore
+        try:
+            rules = ignore.load(args.ignore)
+        except ignore.IgnoreError as e:
+            print(f"error: {args.ignore}: {e}", file=sys.stderr)
+            return 64
+
     opt = Options(ports=port_list, timeout=args.timeout, threads=args.threads,
                   host_threads=args.host_threads, delay=args.delay,
                   subdomains=not args.no_subdomains,
                   http_paths=not args.no_http_paths,
                   strict_ip_scope=args.strict_ip_scope,
                   local=args.local or args.local_only,
-                  network=not args.local_only)
+                  network=not args.local_only,
+                  ignore_rules=rules)
     if args.wordlist:
         with open(args.wordlist, encoding="utf-8") as fh:
             opt.wordlist = [w.strip() for w in fh if w.strip() and not w.startswith("#")]
