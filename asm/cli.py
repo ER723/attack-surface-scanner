@@ -39,6 +39,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--host-threads", type=int, default=8, help="hosts in parallel")
     p.add_argument("--delay", type=float, default=0.0,
                    help="delay between probes per worker (s), for gentler scans")
+    p.add_argument("--no-discovery", action="store_true",
+                   help="scan every address in CIDR ranges instead of first "
+                        "finding which hosts are alive")
+    p.add_argument("--discovery-ports", default=None,
+                   help="ports used to detect live hosts (default: common set)")
+    p.add_argument("--discovery-timeout", type=float, default=0.5,
+                   help="seconds to wait per discovery probe")
     p.add_argument("--no-subdomains", action="store_true")
     p.add_argument("-w", "--wordlist", help="subdomain wordlist file")
     p.add_argument("--no-http-paths", action="store_true",
@@ -137,7 +144,15 @@ def main(argv: list[str] | None = None) -> int:
                   strict_ip_scope=args.strict_ip_scope,
                   local=args.local or args.local_only,
                   network=not args.local_only,
-                  ignore_rules=rules)
+                  ignore_rules=rules,
+                  discovery=not args.no_discovery,
+                  discovery_timeout=args.discovery_timeout)
+    if args.discovery_ports:
+        try:
+            opt.discovery_ports = P.parse_ports(args.discovery_ports)
+        except ValueError as e:
+            print(f"error: {e}", file=sys.stderr)
+            return 64
     if args.wordlist:
         with open(args.wordlist, encoding="utf-8") as fh:
             opt.wordlist = [w.strip() for w in fh if w.strip() and not w.startswith("#")]

@@ -1,0 +1,120 @@
+import socket
+import time
+
+import pytest
+
+from asm import discovery as D
+from asm.scanner import Options, run_scan
+from asm.scope import Scope
+
+
+
+@pytest.fixture()
+def listener():
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    s.listen(5)
+    yield s.getsockname()[1]
+    s.close()
+
+
+def _closed_port():
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    p = s.getsockname()[1]
+    s.close()
+    return p
+
+
+def test_open_and_refused_ports_both_mean_alive(listener):
+    assert D.tcp_alive("127.0.0.1", [listener], 0.5)
+    assert D.tcp_alive("127.0.0.1", [_closed_port()], 0.5)   # RST => host is up
+
+
+def test_timeouts_and_unreachable_mean_dead(monkeypatch):
+    def fake(addr, timeout=None):
+        raise socket.timeout("timed out")
+    monkeypatch.setattr(D.socket, "create_connection", fake)
+    assert not D.tcp_alive("10.9.9.9", [80, 443], 0.1)
+    assert not D.is_alive("10.9.9.9", [80], 0.1, icmp=False)
+
+
+def test_ping_command_per_platform(monkeypatch):
+    for system, expect in [("Linux", ["ping", "-c", "1", "-W", "1", "10.0.0.1"]),
+                           ("Darwin", ["ping", "-c", "1", "-W", "1000", "10.0.0.1"]),
+                           ("Windows", ["ping", "-n", "1", "-w", "1000", "10.0.0.1"])]:
+        monkeypatch.setattr(D.platform, "system", lambda s=system: s)
+        assert D._ping_cmd("10.0.0.1", 0.5) == expect
+    assert D._ping_cmd("::1", 0.5) is None
+
+
+def test_missing_ping_binary_is_not_fatal(monkeypatch):
+    def nope(*a, **k):
+        raise FileNotFoundError("ping")
+    monkeypatch.setattr(D.subprocess, "run", nope)
+    assert D.icmp_alive("10.0.0.1", 0.5) is False
+
+
+def test_discover_keeps_order_and_filters(monkeypatch):
+    monkeypatch.setattr(D, "is_alive", lambda ip, p, t, icmp=True: ip.endswith(".5"))
+    assert D.discover(["10.0.0.9", "10.0.0.5", "10.0.1.5", "10.0.0.7"]) == \
+        ["10.0.0.5", "10.0.1.5"]
+
+
+def _stub_discovery(monkeypatch, alive):
+    from asm import scanner
+    monkeypatch.setattr(scanner.discovery, "discover",
+                        lambda ips, ports, timeout: [i for i in ips if i in alive])
+
+
+def test_scan_only_scans_live_cidr_hosts(monkeypatch):
+    _stub_discovery(monkeypatch, {"10.0.0.2"})
+    seen = []
+    from asm import scanner
+    monkeypatch.setattr(scanner.P, "scan_host",
+                        lambda ip, *a, **k: seen.append(ip) or [])
+    res = run_scan(Scope.parse(["10.0.0.0/29"]),
+                   Options(ports=[80], subdomains=False)).to_dict()
+    assert seen == ["10.0.0.2"] and res["hosts"] == ["10.0.0.2"]
+    assert any("1 of 6 addresses" in n for n in res["notes"])
+
+
+def test_no_discovery_scans_everything(monkeypatch):
+    _stub_discovery(monkeypatch, set())
+    seen = []
+    from asm import scanner
+    monkeypatch.setattr(scanner.P, "scan_host",
+                        lambda ip, *a, **k: seen.append(ip) or [])
+    res = run_scan(Scope.parse(["10.0.0.0/30"]),
+                   Options(ports=[80], subdomains=False, discovery=False)).to_dict()
+    assert sorted(seen) == ["10.0.0.1", "10.0.0.2"]
+    assert not any("discovery" in n for n in res["notes"])
+
+
+def test_explicitly_named_host_is_never_skipped(monkeypatch):
+    _stub_discovery(monkeypatch, set())          # would skip everything
+    seen = []
+    from asm import scanner
+    monkeypatch.setattr(scanner.P, "scan_host",
+                        lambda ip, *a, **k: seen.append(ip) or [])
+    run_scan(Scope.parse(["10.0.0.1"]), Options(ports=[80], subdomains=False))
+    assert seen == ["10.0.0.1"]
+
+
+def test_explicit_host_inside_cidr_is_never_skipped(monkeypatch):
+    _stub_discovery(monkeypatch, set())
+    seen = []
+    from asm import scanner
+    monkeypatch.setattr(scanner.P, "scan_host",
+                        lambda ip, *a, **k: seen.append(ip) or [])
+    run_scan(Scope.parse(["10.0.0.0/30", "10.0.0.2"]),
+             Options(ports=[80], subdomains=False))
+    assert seen == ["10.0.0.2"]
+
+
+def test_live_host_in_cidr_is_scanned_for_real(listener):
+    res = run_scan(Scope.parse(["127.0.0.1/32"]),
+                   Options(ports=[listener], timeout=0.5, subdomains=False,
+                           discovery_ports=[listener])).to_dict()
+    assert res["hosts"] == ["127.0.0.1"]
+    assert [p["port"] for p in res["open_ports"]] == [listener]

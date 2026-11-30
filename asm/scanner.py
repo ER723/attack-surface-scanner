@@ -6,7 +6,7 @@ import logging
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
-from . import dnsrecon, httpcheck, ports as P, tlscheck
+from . import discovery, dnsrecon, httpcheck, ports as P, tlscheck
 from .models import Finding, ScanResult
 from .scope import Scope, resolve
 
@@ -27,6 +27,9 @@ class Options:
     local: bool = False            # also audit the local system
     network: bool = True           # False => host audit only
     ignore_rules: list = field(default_factory=list)  # asm.ignore.Rule
+    discovery: bool = True         # skip dead addresses inside CIDR ranges
+    discovery_ports: list[int] = field(default_factory=lambda: list(discovery.DISCOVERY_PORTS))
+    discovery_timeout: float = 0.5
 
 
 def _now() -> str:
@@ -77,6 +80,22 @@ def run_scan(scope: Scope | None, opt: Options) -> ScanResult:
                 res.errors.append(f"skipped {ip} ({name}): outside IP scope")
                 continue
             ip_to_names.setdefault(ip, []).append(name)
+    # ---- 2b. Host discovery: only for addresses that came from a CIDR ----
+    if opt.discovery and scope.networks:
+        explicit = set(scope.hosts)
+        candidates = [ip for ip, names in ip_to_names.items()
+                      if names == [ip] and ip not in explicit
+                      and any(_in_net(ip, n) for n in scope.networks)]
+        if candidates:
+            alive = set(discovery.discover(
+                candidates, opt.discovery_ports, opt.discovery_timeout))
+            for ip in candidates:
+                if ip not in alive:
+                    del ip_to_names[ip]
+            res.notes.append(
+                f"host discovery: {len(alive)} of {len(candidates)} addresses "
+                f"in CIDR ranges responded; the rest were skipped "
+                f"(use --no-discovery to scan every address)")
     res.hosts = sorted(ip_to_names)
 
     # ---- 3. Per-host port scan + service checks -------------------------
@@ -129,6 +148,14 @@ def _dedupe(findings: list[Finding]) -> list[Finding]:
     for f in findings:
         uniq.setdefault((f.check, f.target), f)
     return list(uniq.values())
+
+
+def _in_net(ip: str, net) -> bool:
+    import ipaddress
+    try:
+        return ipaddress.ip_address(ip) in net
+    except ValueError:
+        return False
 
 
 def _is_ip(s: str) -> bool:

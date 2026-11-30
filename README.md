@@ -72,6 +72,17 @@ Passwordless-sudo findings are graded by what the rule allows: `ALL` is high;
 wildcards, shells, editors and other command-runners are medium; a short list of
 specific commands is low.
 
+## Host discovery
+
+For CIDR ranges the scanner first finds which addresses are alive (TCP connect
+or reset on common ports, plus the system `ping` when present; no root needed)
+and fully scans only those. A /24 with a few live hosts drops from tens of
+seconds to a few. Addresses you name explicitly (single IPs, hostnames, domains)
+are never skipped. Options: `--no-discovery`, `--discovery-ports`,
+`--discovery-timeout`. Hosts that drop all probes look dead, so use
+`--no-discovery` for strictly firewalled ranges; a firewall that resets every
+address makes everything look alive (slower, not wrong).
+
 ## Notes & limitations
 
 - The host audit inspects only the machine it runs on. To audit another
