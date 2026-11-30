@@ -1,4 +1,5 @@
 import socket
+import sys
 import time
 
 import pytest
@@ -26,9 +27,25 @@ def _closed_port():
     return p
 
 
-def test_open_and_refused_ports_both_mean_alive(listener):
+def test_open_port_means_alive(listener):
+    assert D.tcp_state("127.0.0.1", [listener], 0.5) == "open"
     assert D.tcp_alive("127.0.0.1", [listener], 0.5)
-    assert D.tcp_alive("127.0.0.1", [_closed_port()], 0.5)   # RST => host is up
+
+
+def test_refused_means_alive_simulated(monkeypatch):
+    """A reset proves a host answered. Simulated so it behaves the same on every OS."""
+    def fake(addr, timeout=None):
+        raise ConnectionRefusedError(111, "refused")
+    monkeypatch.setattr(D.socket, "create_connection", fake)
+    assert D.tcp_state("10.0.0.1", [80, 443], 0.1) == "refused"
+    assert D.tcp_alive("10.0.0.1", [80], 0.1)
+
+
+@pytest.mark.skipif(sys.platform == "win32",
+                    reason="Windows retries SYNs to closed loopback ports for ~2s "
+                           "instead of refusing at once")
+def test_real_closed_port_is_refused():
+    assert D.tcp_state("127.0.0.1", [_closed_port()], 0.5) == "refused"
 
 
 def test_timeouts_and_unreachable_mean_dead(monkeypatch):
