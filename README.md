@@ -1,0 +1,83 @@
+# asm-scanner
+
+Automated attack surface discovery and exposure detection for **networks**
+(external view) and **systems** (local host audit on Linux, macOS and Windows). Pure Python standard library (optional `dnspython` for
+richer DNS checks), no root required.
+
+> **Use only on systems you own or have written permission to test.**
+> The scanner enforces an explicit scope, refuses public targets unless you
+> pass `--authorized`, and uses only full TCP connects and single benign HTTP
+> requests (no exploitation, no credential guessing, no fuzzing).
+
+## What it does
+
+| Stage | Checks |
+|---|---|
+| Scope | Explicit allow-list of domains / IPs / CIDRs (max 4096 addresses per CIDR); subdomains outside scope are never scanned |
+| DNS | Subdomain discovery (wordlist, wildcard-aware), SPF / DMARC posture, AXFR zone-transfer exposure, dangling CNAME (takeover) detection |
+| Ports | Concurrent TCP connect scan, banner grabbing, risky-service findings (Telnet, SMB, RDP, VNC, DBs, Redis, Elasticsearch, Docker API, kubelet, ...), unauthenticated Redis, SSHv1 / old OpenSSH |
+| TLS | Expired / self-signed / untrusted / hostname-mismatch certs, near-expiry, TLS 1.0/1.1 support, weak ciphers |
+| HTTP | Missing HSTS / CSP / nosniff / clickjacking protection, version disclosure, insecure cookies, directory listing, TRACE, exposed `.git`, `.env`, actuator, phpinfo, backups, registry catalog (soft-404 aware) |
+| Host (system) | Linux/macOS/Windows, read-only: listening sockets bound beyond loopback (risky ones flagged), sshd config, extra UID 0 / empty-password accounts, `/etc/shadow` perms, passwordless sudo, dangerous SUID/SGID binaries, world-writable system files and cron jobs, SSH private-key perms, end-of-life OS, pending security updates, host firewall, ASLR, Docker socket; macOS SIP / Gatekeeper / FileVault / firewall; Windows firewall profiles, Defender state, RDP/NLA, UAC, autologon, SMBv1/signing, guest and no-password accounts, BitLocker, unquoted service paths, EOL Windows, stale hotfixes |
+| Monitoring | Diff against previous scan (new / resolved findings, new ports, new subdomains), `--watch` mode, `--fail-on` for CI gates |
+| Reports | JSON, Markdown, HTML, SARIF 2.1.0 (for GitHub code scanning) |
+
+## Install & use
+
+```bash
+pip install .            # or: pip install ".[dns]" for AXFR/SPF/DMARC/CNAME checks
+asm -t 192.168.56.0/24                       # private ranges need no flag
+asm -s scope.txt --authorized -f json,md,html,sarif
+asm -t lab.example --authorized --delay 0.05 --host-threads 2   # gentler
+asm -s scope.txt --authorized --watch 60 --fail-on high         # continuous
+```
+
+Network + system together, or the system alone:
+
+```bash
+sudo asm --local -t 192.168.56.0/24     # audit this machine and scan the network
+sudo asm --local-only                    # host audit only (run as root for full coverage)
+asm --local-only                         # Windows: run from an elevated (Administrator) prompt
+```
+
+Without installing: `python -m asm ...` from the repo root.
+
+Key options: `-p top|all|22,80,8000-8100`, `--timeout`, `--threads`,
+`--host-threads`, `--delay`, `-w wordlist.txt`, `--no-subdomains`,
+`--no-http-paths`, `--strict-ip-scope`, `--baseline prev.json`.
+Exit codes: `0` ok, `2` findings at/above `--fail-on`, `64` bad input,
+`77` authorization flag required.
+
+Each run writes `report-<timestamp>.*` plus `latest.json` into the output
+directory; `latest.json` is the default baseline for the next run.
+
+## Notes & limitations
+
+- The host audit inspects only the machine it runs on. To audit another
+  machine, run the tool on it (it has no dependencies). Remote authenticated
+  scanning over SSH is not implemented.
+- Host checks that need root (shadow, sudoers, firewall rules) are skipped
+  without it, and an info finding says so. Password hashes and key material
+  are never read into reports.
+- The Windows checks use built-in `netstat`, `netsh`, `reg`, `manage-bde` and PowerShell (no installs). They are unit-tested against sample command output but have not yet been run on a real Windows machine; CI runs the suite on Windows and macOS.
+- The end-of-life table is static and covers common Linux releases only.
+- Pending-update counts rely on the local package cache (`apt`/`dnf`).
+
+- Domain scopes scan whatever IPs the names resolve to (CDNs and shared hosts
+  included). Use `--strict-ip-scope` with an explicit IP/CIDR scope to prevent
+  touching third-party addresses.
+- TLS legacy-protocol tests depend on the local OpenSSL build allowing those
+  versions; if not, they are silently skipped.
+- This is a detector, not a vulnerability exploiter: findings are exposure and
+  misconfiguration indicators that should be verified.
+- IPv6 is resolved and scanned for names; CIDR expansion is IPv4/IPv6-aware.
+
+## Development
+
+```bash
+pip install pytest dnspython && pytest -q
+```
+
+## License
+
+MIT

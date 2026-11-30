@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "asm-scanner"
+version = "1.0.0"
+description = "Automated attack surface scanner: DNS, ports, TLS, HTTP exposure, diff-based monitoring"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+dependencies = []
+
+[project.optional-dependencies]
+dns = ["dnspython>=2.4"]
+dev = ["pytest"]
+
+[project.scripts]
+asm = "asm.cli:main"
+
+[tool.setuptools]
+packages = ["asm"]
