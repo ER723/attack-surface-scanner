@@ -39,6 +39,14 @@ def _read(path: str) -> str:
         return ""
 
 
+def _listdir(path: str) -> list[str]:
+    """os.listdir that returns [] when the directory is missing or unreadable."""
+    try:
+        return os.listdir(path)
+    except OSError:
+        return []
+
+
 def _is_root() -> bool:
     """Root on POSIX, elevated Administrator on Windows."""
     if hasattr(os, "geteuid"):
@@ -201,10 +209,9 @@ def parse_sshd_config(text: str) -> dict[str, str]:
 def check_sshd(host: str, main="/etc/ssh/sshd_config",
                dropin_dir="/etc/ssh/sshd_config.d") -> list[Finding]:
     text = ""
-    if os.path.isdir(dropin_dir):  # drop-ins are included first
-        for n in sorted(os.listdir(dropin_dir)):
-            if n.endswith(".conf"):
-                text += _read(os.path.join(dropin_dir, n)) + "\n"
+    for n in sorted(_listdir(dropin_dir)):  # drop-ins are included first
+        if n.endswith(".conf"):
+            text += _read(os.path.join(dropin_dir, n)) + "\n"
     text += _read(main)
     if not text.strip():
         return []
@@ -266,8 +273,7 @@ def check_accounts(host: str, passwd="/etc/passwd", shadow="/etc/shadow"
 def check_sudoers(host: str, paths=None) -> list[Finding]:
     f: list[Finding] = []
     paths = paths or ["/etc/sudoers"] + [
-        os.path.join("/etc/sudoers.d", n) for n in
-        (sorted(os.listdir("/etc/sudoers.d")) if os.path.isdir("/etc/sudoers.d") else [])]
+        os.path.join("/etc/sudoers.d", n) for n in sorted(_listdir("/etc/sudoers.d"))]
     for p in paths:
         for line in _read(p).splitlines():
             s = line.split("#", 1)[0].strip()
@@ -354,16 +360,12 @@ def check_ssh_keys(host: str, homes=None) -> list[Finding]:
     if homes is None:
         homes = [os.path.expanduser("~")]
         if os.path.isdir("/home") and os.access("/home", os.R_OK):
-            homes += [os.path.join("/home", d) for d in os.listdir("/home")]
+            homes += [os.path.join("/home", d) for d in _listdir("/home")]
         if _is_root():
             homes.append("/root")
     for h in dict.fromkeys(homes):
         d = os.path.join(h, ".ssh")
-        try:
-            names = os.listdir(d)
-        except OSError:
-            continue
-        for n in names:
+        for n in _listdir(d):
             p = os.path.join(d, n)
             if n.endswith(".pub") or n in ("known_hosts", "config", "authorized_keys"):
                 continue
@@ -385,9 +387,7 @@ def check_cron(host: str) -> list[Finding]:
     f: list[Finding] = []
     for root in ("/etc/cron.d", "/etc/cron.daily", "/etc/cron.hourly",
                  "/etc/cron.weekly", "/etc/cron.monthly"):
-        if not os.path.isdir(root):
-            continue
-        for n in os.listdir(root):
+        for n in _listdir(root):
             p = os.path.join(root, n)
             try:
                 st = os.lstat(p)
@@ -725,30 +725,41 @@ def check_windows(host: str) -> list[Finding]:
 
 # ------------------------------------------------------------ entrypoint
 
+def _safe(host: str, fn, *args) -> list[Finding]:
+    """Run one check; a crash in it becomes an info finding, not a failed audit."""
+    try:
+        return fn(host, *args)
+    except Exception as e:  # noqa: BLE001 - one bad check must not abort the audit
+        return [Finding("host.check_failed", "info", f"{host}:{fn.__name__}",
+                        f"Host check could not complete: {fn.__name__}",
+                        f"{type(e).__name__}: {e}",
+                        "Re-run with elevated privileges or report the error.")]
+
+
 def audit_local() -> tuple[dict, list[Finding]]:
     info = system_info()
     host = info["hostname"]
     f: list[Finding] = []
-    f += check_listeners(host)
+    f += _safe(host, check_listeners)
     if info["system"] != "Windows":
-        f += check_ssh_keys(host)
+        f += _safe(host, check_ssh_keys)
     if info["system"] == "Linux":
-        f += check_sshd(host)
-        f += check_accounts(host)
-        f += check_sudoers(host)
-        f += check_suid(host)
-        f += check_world_writable(host)
-        f += check_cron(host)
-        f += check_os_eol(host)
-        f += check_linux_hardening(host)
-        f += check_linux_firewall(host)
-        f += check_pending_updates(host)
+        f += _safe(host, check_sshd)
+        f += _safe(host, check_accounts)
+        f += _safe(host, check_sudoers)
+        f += _safe(host, check_suid)
+        f += _safe(host, check_world_writable)
+        f += _safe(host, check_cron)
+        f += _safe(host, check_os_eol)
+        f += _safe(host, check_linux_hardening)
+        f += _safe(host, check_linux_firewall)
+        f += _safe(host, check_pending_updates)
     elif info["system"] == "Darwin":
-        f += check_sshd(host)
-        f += check_macos(host)
-        f += check_suid(host)
+        f += _safe(host, check_sshd)
+        f += _safe(host, check_macos)
+        f += _safe(host, check_suid)
     elif info["system"] == "Windows":
-        f += check_sshd(host, os.path.join(
+        f += _safe(host, check_sshd, os.path.join(
             os.environ.get("ProgramData", r"C:\ProgramData"), "ssh", "sshd_config"),
             os.path.join(os.environ.get("ProgramData", r"C:\ProgramData"), "ssh",
                          "sshd_config.d"))
@@ -758,7 +769,7 @@ def audit_local() -> tuple[dict, list[Finding]]:
         except (IndexError, ValueError):
             pass
         f += check_windows_eol(host, platform.release(), build)
-        f += check_windows(host)
+        f += _safe(host, check_windows)
     else:
         f.append(Finding("host.unsupported", "info", host,
                          f"Host audit not implemented for {info['system']}"))

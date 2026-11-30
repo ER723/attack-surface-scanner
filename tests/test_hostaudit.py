@@ -1,8 +1,14 @@
 import os
 import stat
+import sys
 from datetime import date
 
+import pytest
+
 from asm import hostaudit as H
+
+posix_only = pytest.mark.skipif(
+    sys.platform == "win32", reason="POSIX file modes do not exist on Windows")
 
 
 def test_parse_ss_and_exposure():
@@ -39,6 +45,7 @@ def test_sshd_first_match_wins(tmp_path):
     assert "host.ssh.password_auth" not in c
 
 
+@posix_only
 def test_accounts(tmp_path):
     pw = tmp_path / "passwd"
     pw.write_text("root:x:0:0::/root:/bin/sh\ntoor:x:0:0::/:/bin/sh\n")
@@ -60,6 +67,7 @@ def test_sudoers(tmp_path):
     assert sorted(x.severity for x in f) == ["high", "medium"]
 
 
+@posix_only
 def test_suid_and_world_writable(tmp_path):
     d = tmp_path / "bin"
     d.mkdir()
@@ -72,6 +80,7 @@ def test_suid_and_world_writable(tmp_path):
     assert [x.target for x in w] == [f"h:{c}"]
 
 
+@posix_only
 def test_ssh_key_perms(tmp_path):
     home = tmp_path / "u"; (home / ".ssh").mkdir(parents=True)
     k = home / ".ssh" / "id_rsa"
@@ -184,3 +193,29 @@ def test_check_windows_with_canned_output(monkeypatch):
             "host.updates.stale"} <= checks
     assert [x for x in f if x.check == "host.autologon"][0].severity == "high"
     assert all("hunter2" not in x.title + x.detail for x in f)  # never leak secrets
+
+
+# ---------------- regression: unreadable paths must not crash the audit -------
+def test_unreadable_dirs_do_not_crash(monkeypatch):
+    real = os.listdir
+
+    def deny(path):
+        if str(path).startswith(("/etc/sudoers.d", "/etc/cron", "/etc/ssh")):
+            raise PermissionError(13, "denied", path)
+        return real(path)
+
+    monkeypatch.setattr(os, "listdir", deny)
+    assert H.check_sudoers("h") is not None
+    assert H.check_cron("h") is not None
+    assert H.check_sshd("h", "/nonexistent", "/etc/ssh/sshd_config.d") == []
+
+
+def test_one_failing_check_becomes_info_finding(monkeypatch):
+    def boom(host):
+        raise RuntimeError("kaboom")
+
+    monkeypatch.setattr(H, "check_listeners", boom)
+    _, findings = H.audit_local()
+    failed = [x for x in findings if x.check == "host.check_failed"]
+    assert failed and failed[0].severity == "info"
+    assert "kaboom" in failed[0].detail
