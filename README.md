@@ -80,8 +80,9 @@ and fully scans only those. A /24 with a few live hosts drops from tens of
 seconds to a few. Addresses you name explicitly (single IPs, hostnames, domains)
 are never skipped. Options: `--no-discovery`, `--discovery-ports`,
 `--discovery-timeout`. Hosts that drop all probes look dead, so use
-`--no-discovery` for strictly firewalled ranges; a firewall that resets every
-address makes everything look alive (slower, not wrong).
+`--no-discovery` for strictly firewalled ranges; if nearly every address in a
+range answers with a TCP reset (VirtualBox NAT does this), resets are ignored
+and only addresses that accept a connection or reply to ping count as alive.
 
 ## Notes & limitations
 

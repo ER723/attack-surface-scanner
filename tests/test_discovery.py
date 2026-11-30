@@ -35,8 +35,9 @@ def test_timeouts_and_unreachable_mean_dead(monkeypatch):
     def fake(addr, timeout=None):
         raise socket.timeout("timed out")
     monkeypatch.setattr(D.socket, "create_connection", fake)
+    assert D.tcp_state("10.9.9.9", [80, 443], 0.1) is None
     assert not D.tcp_alive("10.9.9.9", [80, 443], 0.1)
-    assert not D.is_alive("10.9.9.9", [80], 0.1, icmp=False)
+    assert D.discover(["10.9.9.9"], [80], timeout=0.1, icmp=False) == []
 
 
 def test_ping_command_per_platform(monkeypatch):
@@ -56,15 +57,48 @@ def test_missing_ping_binary_is_not_fatal(monkeypatch):
 
 
 def test_discover_keeps_order_and_filters(monkeypatch):
-    monkeypatch.setattr(D, "is_alive", lambda ip, p, t, icmp=True: ip.endswith(".5"))
-    assert D.discover(["10.0.0.9", "10.0.0.5", "10.0.1.5", "10.0.0.7"]) == \
-        ["10.0.0.5", "10.0.1.5"]
+    monkeypatch.setattr(D, "tcp_state",
+                        lambda ip, p, t: "open" if ip.endswith(".5") else None)
+    monkeypatch.setattr(D, "icmp_alive", lambda ip, t: False)
+    info = {}
+    assert D.discover(["10.0.0.9", "10.0.0.5", "10.0.1.5", "10.0.0.7"],
+                      info=info) == ["10.0.0.5", "10.0.1.5"]
+    assert info["flood"] is False
+
+
+def test_few_resets_count_as_alive(monkeypatch):
+    monkeypatch.setattr(D, "tcp_state", lambda ip, p, t: "refused" if ip == "10.0.0.3" else None)
+    monkeypatch.setattr(D, "icmp_alive", lambda ip, t: False)
+    ips = [f"10.0.0.{i}" for i in range(1, 21)]
+    info = {}
+    assert D.discover(ips, info=info) == ["10.0.0.3"]
+    assert info["flood"] is False
+
+
+def test_reset_flood_falls_back_to_open_or_ping(monkeypatch):
+    # NAT-style network: every address resets; only .2 (gateway) pings, .7 is open
+    monkeypatch.setattr(D, "tcp_state",
+                        lambda ip, p, t: "open" if ip == "10.0.2.7" else "refused")
+    monkeypatch.setattr(D, "icmp_alive", lambda ip, t: ip == "10.0.2.2")
+    ips = [f"10.0.2.{i}" for i in range(1, 255)]
+    info = {}
+    assert D.discover(ips, info=info) == ["10.0.2.2", "10.0.2.7"]
+    assert info["flood"] is True
+
+
+def test_flood_needs_a_big_enough_range(monkeypatch):
+    monkeypatch.setattr(D, "tcp_state", lambda ip, p, t: "refused")
+    monkeypatch.setattr(D, "icmp_alive", lambda ip, t: False)
+    ips = [f"10.0.0.{i}" for i in range(1, 9)]       # only 8 addresses
+    info = {}
+    assert D.discover(ips, info=info) == ips
+    assert info["flood"] is False
 
 
 def _stub_discovery(monkeypatch, alive):
     from asm import scanner
     monkeypatch.setattr(scanner.discovery, "discover",
-                        lambda ips, ports, timeout: [i for i in ips if i in alive])
+                        lambda ips, ports, timeout, info=None: [i for i in ips if i in alive])
 
 
 def test_scan_only_scans_live_cidr_hosts(monkeypatch):
@@ -118,3 +152,16 @@ def test_live_host_in_cidr_is_scanned_for_real(listener):
                            discovery_ports=[listener])).to_dict()
     assert res["hosts"] == ["127.0.0.1"]
     assert [p["port"] for p in res["open_ports"]] == [listener]
+
+
+def test_scan_notes_reset_flood(monkeypatch):
+    from asm import scanner
+    def fake(ips, ports, timeout, info=None):
+        info["flood"] = True
+        return ["10.0.2.2"]
+    monkeypatch.setattr(scanner.discovery, "discover", fake)
+    monkeypatch.setattr(scanner.P, "scan_host", lambda ip, *a, **k: [])
+    res = run_scan(Scope.parse(["10.0.2.0/24"]),
+                   Options(ports=[80], subdomains=False)).to_dict()
+    assert res["hosts"] == ["10.0.2.2"]
+    assert any("TCP resets" in n for n in res["notes"])

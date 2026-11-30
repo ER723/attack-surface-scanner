@@ -87,11 +87,18 @@ def run_scan(scope: Scope | None, opt: Options) -> ScanResult:
                       if names == [ip] and ip not in explicit
                       and any(_in_net(ip, n) for n in scope.networks)]
         if candidates:
+            info: dict = {}
             alive = set(discovery.discover(
-                candidates, opt.discovery_ports, opt.discovery_timeout))
+                candidates, opt.discovery_ports, opt.discovery_timeout, info=info))
             for ip in candidates:
                 if ip not in alive:
                     del ip_to_names[ip]
+            if info.get("flood"):
+                res.notes.append(
+                    "nearly every address answered with TCP resets (typical of NAT "
+                    "or proxy networks such as VirtualBox NAT), so resets were "
+                    "ignored: only addresses that accepted a connection or "
+                    "replied to ping were counted as alive")
             res.notes.append(
                 f"host discovery: {len(alive)} of {len(candidates)} addresses "
                 f"in CIDR ranges responded; the rest were skipped "

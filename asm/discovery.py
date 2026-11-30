@@ -2,7 +2,8 @@
 
 A host counts as alive if ANY of these succeed:
   * a TCP connect succeeds, or is actively refused/reset (a RST proves a host
-    answered, even though the port is closed);
+    answered, even though the port is closed; see `discover` for the case where
+    everything resets);
   * the system `ping` reports a reply (skipped if `ping` is not installed).
 
 Hosts that silently drop everything (strict firewalls) look dead, so
@@ -22,16 +23,23 @@ import subprocess
 DISCOVERY_PORTS = [80, 443, 22, 445, 135, 139, 3389, 8080, 21, 25, 53, 5900]
 
 
-def tcp_alive(ip: str, ports: list[int], timeout: float) -> bool:
+def tcp_state(ip: str, ports: list[int], timeout: float) -> str | None:
+    """'open' if a connect succeeded, 'refused' if only resets came back,
+    None if nothing answered."""
+    refused = False
     for port in ports:
         try:
             with socket.create_connection((ip, port), timeout=timeout):
-                return True
+                return "open"
         except (ConnectionRefusedError, ConnectionResetError):
-            return True      # got a RST: the host is up
+            refused = True   # a RST: something answered, port is closed
         except OSError:
             continue         # timeout / unreachable: no answer on this port
-    return False
+    return "refused" if refused else None
+
+
+def tcp_alive(ip: str, ports: list[int], timeout: float) -> bool:
+    return tcp_state(ip, ports, timeout) is not None
 
 
 def _ping_cmd(ip: str, timeout: float) -> list[str] | None:
@@ -57,17 +65,40 @@ def icmp_alive(ip: str, timeout: float) -> bool:
     return r.returncode == 0
 
 
-def is_alive(ip: str, ports: list[int], timeout: float, icmp: bool = True) -> bool:
-    return tcp_alive(ip, ports, timeout) or (icmp and icmp_alive(ip, timeout))
+FLOOD_MIN_HOSTS = 16
+FLOOD_RATIO = 0.9
 
 
 def discover(ips: list[str], ports: list[int] | None = None,
-             timeout: float = 0.5, threads: int = 256, icmp: bool = True
-             ) -> list[str]:
-    """Return the subset of `ips` that answered, in input order."""
+             timeout: float = 0.5, threads: int = 256, icmp: bool = True,
+             info: dict | None = None) -> list[str]:
+    """Return the subset of `ips` that answered, in input order.
+
+    Normally a TCP reset counts as "alive". But NAT engines (e.g. VirtualBox
+    NAT) and some firewalls reset EVERY address, which would make the whole
+    range look alive. If >= 90% of a range (16+ addresses) answers with
+    resets only, resets are treated as uninformative and only addresses that
+    accepted a connection or replied to ping count. `info['flood']` reports it.
+    """
     ports = ports or DISCOVERY_PORTS
+    info = info if info is not None else {}
+    info["flood"] = False
     if not ips:
         return []
-    with cf.ThreadPoolExecutor(max_workers=min(threads, len(ips))) as ex:
-        flags = list(ex.map(lambda ip: is_alive(ip, ports, timeout, icmp), ips))
+    workers = min(threads, len(ips))
+    with cf.ThreadPoolExecutor(max_workers=workers) as ex:
+        states = list(ex.map(lambda ip: tcp_state(ip, ports, timeout), ips))
+        refused = sum(1 for st in states if st == "refused")
+        flood = len(ips) >= FLOOD_MIN_HOSTS and refused / len(ips) >= FLOOD_RATIO
+        info["flood"] = flood
+
+        def decide(pair) -> bool:
+            ip, st = pair
+            if st == "open":
+                return True
+            if st == "refused" and not flood:
+                return True
+            return icmp and icmp_alive(ip, timeout)   # None, or refused in flood
+
+        flags = list(ex.map(decide, zip(ips, states)))
     return [ip for ip, ok in zip(ips, flags) if ok]
