@@ -139,9 +139,12 @@ def diff_scans(old: dict, new: dict) -> dict:
     nf = {f["fingerprint"]: f for f in new["findings"]}
     op = {f"{p['host']}:{p['port']}" for p in old["open_ports"]}
     np_ = {f"{p['host']}:{p['port']}" for p in new["open_ports"]}
+    # A finding that is now suppressed by the ignore file still exists; it was
+    # not fixed, so it must not be reported as resolved.
+    sup = {f["fingerprint"] for f in new.get("suppressed", [])}
     return {
         "new_findings": [nf[k] for k in nf.keys() - of.keys()],
-        "resolved_findings": [of[k] for k in of.keys() - nf.keys()],
+        "resolved_findings": [of[k] for k in of.keys() - nf.keys() - sup],
         "new_ports": sorted(np_ - op),
         "closed_ports": sorted(op - np_),
         "new_subdomains": sorted(set(new["subdomains"]) - set(old["subdomains"])),

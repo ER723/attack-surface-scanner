@@ -146,3 +146,13 @@ def test_end_to_end_scan(servers):
     assert "ssh.protocol1" in checks
     assert "ssh.old_version" in checks
     assert "http.cookie.no_httponly" in checks
+
+
+def test_diff_does_not_call_suppressed_findings_resolved():
+    old = _res([_f("a"), _f("b")])
+    new = _res([_f("b")])
+    new["suppressed"] = [_f("a")]          # still present, just accepted now
+    d = report.diff_scans(old, new)
+    assert d["resolved_findings"] == []
+    new["suppressed"] = []                 # genuinely gone -> resolved
+    assert [f["check"] for f in report.diff_scans(old, new)["resolved_findings"]] == ["a"]
