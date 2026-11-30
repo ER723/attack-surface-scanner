@@ -20,3 +20,7 @@ asm = "asm.cli:main"
 
 [tool.setuptools]
 packages = ["asm"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
