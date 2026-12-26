@@ -3,9 +3,7 @@
 [![tests](https://github.com/ER723/attack-surface-scanner/actions/workflows/ci.yml/badge.svg)](https://github.com/ER723/attack-surface-scanner/actions/workflows/ci.yml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Automated attack surface discovery and exposure detection for **networks**
-(external view) and **systems** (local host audit on Linux, macOS and Windows). Pure Python standard library (optional `dnspython` for
-richer DNS checks), no root required.
+Find and track exposure on networks and systems you own: DNS, ports, TLS and HTTP checks, plus a read-only host audit for Linux, macOS and Windows. Built for defenders, to inventory exposed services, spot misconfigurations and see what changed since the last scan. Pure Python standard library (optional dnspython for richer DNS checks), no root required.
 
 > **Use only on systems you own or have written permission to test.**
 > The scanner enforces an explicit scope, refuses public targets unless you
