@@ -18,7 +18,7 @@ from __future__ import annotations
 import concurrent.futures as cf
 import platform
 import socket
-import subprocess
+import subprocess  # nosec B404
 
 DISCOVERY_PORTS = [80, 443, 22, 445, 135, 139, 3389, 8080, 21, 25, 53, 5900]
 
@@ -46,7 +46,7 @@ def _ping_cmd(ip: str, timeout: float) -> list[str] | None:
     system = platform.system()
     if ":" in ip:
         return None  # IPv6: rely on TCP probes
-    secs = max(1, int(round(timeout)))
+    secs = max(1, round(timeout))
     if system == "Windows":
         return ["ping", "-n", "1", "-w", str(secs * 1000), ip]
     if system == "Darwin":
@@ -59,7 +59,8 @@ def icmp_alive(ip: str, timeout: float) -> bool:
     if not cmd:
         return False
     try:
-        r = subprocess.run(cmd, capture_output=True, timeout=timeout + 3, check=False)
+        r = subprocess.run(cmd, capture_output=True, timeout=timeout + 3,  # nosemgrep: dangerous-subprocess-use-audit  # nosec B603
+                           check=False)
     except (OSError, subprocess.SubprocessError):
         return False  # ping missing or hung
     return r.returncode == 0

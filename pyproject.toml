@@ -24,3 +24,30 @@ packages = ["asm"]
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py39"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "S", "UP", "SIM", "C4", "RUF", "PLE", "PLW"]
+ignore = [
+  "E501",    # long lines: formatting is not enforced here
+  "S603",    # subprocess with a fixed argv list (never shell=True) is intentional
+  "S607",    # system tools are looked up on PATH on purpose
+  "S404",    # importing subprocess is intentional
+  "PLW0603", # no globals are used; kept for future-proofing
+  "RUF012",  # mutable class attributes in simple data tables
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "S104", "S103", "S105", "S106", "E702", "E701", "S108", "S110", "PLW0108"]
+"asm/tlscheck.py" = ["S112"]
+
+[tool.bandit]
+exclude_dirs = ["tests", ".venv"]
+
+[tool.mypy]
+python_version = "3.10"
+ignore_missing_imports = true
+files = ["asm"]

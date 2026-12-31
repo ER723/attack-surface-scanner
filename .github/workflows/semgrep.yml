@@ -1,0 +1,39 @@
+name: semgrep
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 4 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  semgrep:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      security-events: write   # upload SARIF to code scanning
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements-semgrep.txt
+      # Excluded rules are maintainability false positives on this code base
+      # (ipaddress properties are attributes; dataclass/lambda parse noise;
+      # implicit string concatenation inside f-string report templates).
+      - name: Semgrep scan
+        run: >
+          semgrep scan --config p/python --config p/security-audit
+          --exclude tests --metrics=off --error
+          --exclude-rule python.lang.maintainability.is-function-without-parentheses.is-function-without-parentheses
+          --exclude-rule python.lang.maintainability.return-not-in-function.return-not-in-function
+          --exclude-rule python.lang.correctness.common-mistakes.string-concat-in-list.string-concat-in-list
+          --sarif --output semgrep.sarif
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        if: ${{ always() && github.event_name != 'pull_request' && hashFiles('semgrep.sarif') != '' }}
+        with:
+          sarif_file: semgrep.sarif
+          category: semgrep

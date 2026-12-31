@@ -1,0 +1,4 @@
+# Linters/type checker (CI runs these on one modern Python). Dependabot bumps them.
+ruff==0.17.8
+bandit[toml]==1.9.4
+mypy==2.3.1

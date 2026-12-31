@@ -10,9 +10,9 @@ from .models import Finding
 
 def _connect(host: str, port: int, timeout: float, ctx: ssl.SSLContext,
              sni: str | None):
-    with socket.create_connection((host, port), timeout=timeout) as raw:
-        with ctx.wrap_socket(raw, server_hostname=sni) as s:
-            return s.version(), s.cipher(), s.getpeercert(), s.getpeercert(True)
+    with socket.create_connection((host, port), timeout=timeout) as raw, \
+            ctx.wrap_socket(raw, server_hostname=sni) as s:
+        return s.version(), s.cipher(), s.getpeercert(), s.getpeercert(True)
 
 
 def _supports(host: str, port: int, timeout: float, version: ssl.TLSVersion,
@@ -23,7 +23,8 @@ def _supports(host: str, port: int, timeout: float, version: ssl.TLSVersion,
     try:
         ctx.minimum_version = version
         ctx.maximum_version = version
-        ctx.set_ciphers("ALL:@SECLEVEL=0")
+        # Needed to probe whether a server still accepts legacy TLS (detection only).
+        ctx.set_ciphers("ALL:@SECLEVEL=0")  # nosemgrep: no-set-ciphers
     except (ssl.SSLError, ValueError):
         return False  # local OpenSSL cannot test this version
     try:
@@ -44,7 +45,7 @@ def check_tls(host: str, port: int, sni: str | None = None,
     ctx.check_hostname = False
     ctx.verify_mode = ssl.CERT_NONE
     try:
-        ver, cipher, _, der = _connect(host, port, timeout, ctx, sni)
+        _ver, cipher, _, _der = _connect(host, port, timeout, ctx, sni)
     except (OSError, ssl.SSLError):
         return out
 

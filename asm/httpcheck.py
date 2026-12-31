@@ -60,11 +60,14 @@ TECH_SIGNS = [
 
 def _request(host: str, port: int, tls: bool, method: str, path: str,
              timeout: float, host_header: str | None):
+    conn: http.client.HTTPConnection
     if tls:
         ctx = ssl.create_default_context()
         ctx.check_hostname = False
         ctx.verify_mode = ssl.CERT_NONE
-        conn = http.client.HTTPSConnection(host, port, timeout=timeout, context=ctx)
+        # Deliberately unverified: this probes whatever the target presents.
+        conn = http.client.HTTPSConnection(  # nosemgrep: httpsconnection-detected
+            host, port, timeout=timeout, context=ctx)
     else:
         conn = http.client.HTTPConnection(host, port, timeout=timeout)
     try:
@@ -73,7 +76,12 @@ def _request(host: str, port: int, tls: bool, method: str, path: str,
             "Connection": "close"})
         r = conn.getresponse()
         body = r.read(2048).decode("latin-1", "replace") if method == "GET" else ""
-        return r.status, {k.lower(): v for k, v in r.getheaders()}, body
+        hdrs: dict[str, str] = {}
+        for name, v in r.getheaders():
+            k = name.lower()
+            # Repeatable headers (Set-Cookie) must not overwrite each other.
+            hdrs[k] = f"{hdrs[k]}\n{v}" if k in hdrs and k == "set-cookie" else v
+        return r.status, hdrs, body
     finally:
         conn.close()
 
@@ -114,16 +122,17 @@ def check_http(host: str, port: int, tls: bool, hostname: str | None = None,
                                "Remove version details from response headers.",
                                {"header": h, "value": v}))
 
-    for ck in [v for k, v in hdr.items() if k == "set-cookie"]:
-        low = ck.lower()
-        if tls and "secure" not in low:
-            out.append(Finding("http.cookie.insecure", "low", tgt,
-                               "Cookie missing Secure flag",
-                               ck.split("=", 1)[0], "Set the Secure attribute."))
-        if "httponly" not in low:
-            out.append(Finding("http.cookie.no_httponly", "low", tgt,
-                               "Cookie missing HttpOnly flag",
-                               ck.split("=", 1)[0], "Set the HttpOnly attribute."))
+    cookies = [c for c in hdr.get("set-cookie", "").split("\n") if c.strip()]
+    no_secure = [c.split("=", 1)[0] for c in cookies if "secure" not in c.lower()]
+    no_httponly = [c.split("=", 1)[0] for c in cookies if "httponly" not in c.lower()]
+    if tls and no_secure:
+        out.append(Finding("http.cookie.insecure", "low", tgt,
+                           "Cookie missing Secure flag", ", ".join(no_secure),
+                           "Set the Secure attribute."))
+    if no_httponly:
+        out.append(Finding("http.cookie.no_httponly", "low", tgt,
+                           "Cookie missing HttpOnly flag", ", ".join(no_httponly),
+                           "Set the HttpOnly attribute."))
 
     if body and "index of /" in body.lower():
         out.append(Finding("http.directory_listing", "medium", tgt,
@@ -134,10 +143,10 @@ def check_http(host: str, port: int, tls: bool, hostname: str | None = None,
         # A catch-all server returning 200 for everything would cause false
         # positives; probe a random path first and skip if it's a soft-404.
         try:
-            s404, _, b404 = _request(host, port, tls, "GET",
+            s404, _, _body = _request(host, port, tls, "GET",
                                      "/asm-nonexistent-7f3a9c", timeout, hostname)
         except (OSError, http.client.HTTPException):
-            s404, b404 = 404, ""
+            s404 = 404
         catch_all = s404 == 200
         for path, check, sev, title in SENSITIVE_PATHS:
             if not title:

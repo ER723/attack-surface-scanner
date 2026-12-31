@@ -7,6 +7,7 @@ when not root, and a single info finding records the reduced visibility.
 """
 from __future__ import annotations
 
+import contextlib
 import ipaddress
 import json
 import os
@@ -14,17 +15,17 @@ import platform
 import re
 import socket
 import stat
-import subprocess
+import subprocess  # nosec B404
 from datetime import date
 
-from .models import Finding
 from . import ports as P
+from .models import Finding
 
 # --------------------------------------------------------------- helpers
 
 def _run(cmd: list[str], timeout: float = 20.0) -> str:
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout,
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout,  # nosemgrep: dangerous-subprocess-use-audit  # nosec B603
                            check=False)
         return r.stdout
     except (OSError, subprocess.SubprocessError):
@@ -196,8 +197,8 @@ def check_listeners(host: str, socks=None) -> list[Finding]:
 def parse_sshd_config(text: str) -> dict[str, str]:
     """First occurrence wins (sshd semantics); keys lower-cased."""
     cfg: dict[str, str] = {}
-    for line in text.splitlines():
-        line = line.split("#", 1)[0].strip()
+    for raw_line in text.splitlines():
+        line = raw_line.split("#", 1)[0].strip()
         if not line:
             continue
         parts = line.split(None, 1)
@@ -242,10 +243,10 @@ def check_sshd(host: str, main="/etc/ssh/sshd_config",
 
 # -------------------------------------------------------------- accounts
 
-def check_accounts(host: str, passwd="/etc/passwd", shadow="/etc/shadow"
-                   ) -> list[Finding]:
+def check_accounts(host: str, accounts_file: str = "/etc/passwd",
+                   shadow_file: str = "/etc/shadow") -> list[Finding]:
     f: list[Finding] = []
-    for line in _read(passwd).splitlines():
+    for line in _read(accounts_file).splitlines():
         p = line.split(":")
         if len(p) >= 3 and p[2] == "0" and p[0] != "root":
             f.append(Finding("host.account.extra_uid0", "critical",
@@ -253,14 +254,14 @@ def check_accounts(host: str, passwd="/etc/passwd", shadow="/etc/shadow"
                              f"Non-root account with UID 0: {p[0]}", "",
                              "Remove or change the UID of this account."))
     try:
-        mode = stat.S_IMODE(os.stat(shadow).st_mode)
+        mode = stat.S_IMODE(os.stat(shadow_file).st_mode)
         if mode & 0o004:
             f.append(Finding("host.shadow.world_readable", "critical",
-                             f"{host}:{shadow}", "/etc/shadow is world-readable",
+                             f"{host}:{shadow_file}", "/etc/shadow is world-readable",
                              f"mode {oct(mode)}", "chmod 640 (root:shadow) or 600."))
     except OSError:
         pass
-    for line in _read(shadow).splitlines():  # only readable as root
+    for line in _read(shadow_file).splitlines():  # only readable as root
         p = line.split(":")
         if len(p) >= 2 and p[1] == "":
             f.append(Finding("host.account.empty_password", "critical",
@@ -282,8 +283,8 @@ def classify_sudo_nopasswd(commands: str) -> str:
                               "mount", "apt", "apt-get", "dpkg", "pip", "pip3",
                               "make", "ssh", "scp", "ftp", "git", "openssl"}
     sev = "low"
-    for cmd in commands.split(","):
-        cmd = cmd.strip()
+    for raw_cmd in commands.split(","):
+        cmd = raw_cmd.strip()
         if not cmd:
             continue
         if cmd.split()[0].lstrip("!") == "ALL":
@@ -493,8 +494,8 @@ def check_linux_firewall(host: str) -> list[Finding]:
     nft = _run(["nft", "list", "ruleset"]) if _is_root() else ""
     if not _is_root():
         return []  # cannot tell reliably without root
-    drop_rules = any(("DROP" in l or "REJECT" in l) for l in ipt.splitlines()
-                     if l.startswith("-A")) or ("drop" in nft or "reject" in nft)
+    drop_rules = any(("DROP" in ln or "REJECT" in ln) for ln in ipt.splitlines()
+                     if ln.startswith("-A")) or ("drop" in nft or "reject" in nft)
     policy_drop = "-P INPUT DROP" in ipt
     if not (drop_rules or policy_drop):
         return [Finding("host.firewall.none", "medium", f"{host}:firewall",
@@ -512,10 +513,10 @@ def check_pending_updates(host: str) -> list[Finding]:
     count = None
     if "debian" in ident or "ubuntu" in ident:
         out = _run(["apt", "list", "--upgradable"], timeout=30)
-        count = sum(1 for l in out.splitlines() if "-security" in l)
+        count = sum(1 for ln in out.splitlines() if "-security" in ln)
     elif any(k in ident for k in ("rhel", "fedora", "centos")):
         out = _run(["dnf", "-q", "updateinfo", "list", "security"], timeout=60)
-        count = sum(1 for l in out.splitlines() if l.strip())
+        count = sum(1 for ln in out.splitlines() if ln.strip())
     if count:
         sev = "high" if count >= 10 else "medium"
         return [Finding("host.updates.security_pending", sev, f"{host}:packages",
@@ -758,7 +759,7 @@ def _safe(host: str, fn, *args) -> list[Finding]:
     """Run one check; a crash in it becomes an info finding, not a failed audit."""
     try:
         return fn(host, *args)
-    except Exception as e:  # noqa: BLE001 - one bad check must not abort the audit
+    except Exception as e:  # one bad check must not abort the audit
         return [Finding("host.check_failed", "info", f"{host}:{fn.__name__}",
                         f"Host check could not complete: {fn.__name__}",
                         f"{type(e).__name__}: {e}",
@@ -789,14 +790,12 @@ def audit_local() -> tuple[dict, list[Finding]]:
         f += _safe(host, check_suid)
     elif info["system"] == "Windows":
         f += _safe(host, check_sshd, os.path.join(
-            os.environ.get("ProgramData", r"C:\ProgramData"), "ssh", "sshd_config"),
-            os.path.join(os.environ.get("ProgramData", r"C:\ProgramData"), "ssh",
+            os.environ.get("PROGRAMDATA", r"C:\ProgramData"), "ssh", "sshd_config"),
+            os.path.join(os.environ.get("PROGRAMDATA", r"C:\ProgramData"), "ssh",
                          "sshd_config.d"))
         build = None
-        try:
+        with contextlib.suppress(IndexError, ValueError):
             build = int(platform.version().split(".")[2])
-        except (IndexError, ValueError):
-            pass
         f += check_windows_eol(host, platform.release(), build)
         f += _safe(host, check_windows)
     else:

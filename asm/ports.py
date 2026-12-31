@@ -87,8 +87,8 @@ def parse_ports(spec: str) -> list[int]:
     if spec == "all":
         return list(range(1, 65536))
     ports: set[int] = set()
-    for part in spec.split(","):
-        part = part.strip()
+    for raw_part in spec.split(","):
+        part = raw_part.strip()
         if "-" in part:
             a, b = part.split("-", 1)
             ports.update(range(int(a), int(b) + 1))
@@ -128,7 +128,7 @@ def scan_host(host: str, ports: list[int], timeout: float = 1.0,
               threads: int = 100, delay: float = 0.0) -> list[OpenPort]:
     def one(p: int):
         if delay:
-            time.sleep(delay)
+            time.sleep(delay)  # nosemgrep: arbitrary-sleep  (user-set --delay throttle)
         return scan_port(host, p, timeout)
 
     with cf.ThreadPoolExecutor(max_workers=threads) as ex:

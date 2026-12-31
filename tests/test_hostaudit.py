@@ -1,5 +1,4 @@
 import os
-import stat
 import sys
 from datetime import date
 
@@ -159,7 +158,7 @@ def test_check_windows_with_canned_output(monkeypatch):
         if "Get-MpComputerStatus" in j:
             return '{"AntivirusEnabled":true,"RealTimeProtectionEnabled":false,"AntivirusSignatureAge":30}'
         if cmd[0] == "reg":
-            key, val = cmd[2], cmd[4]
+            val = cmd[4]
             if val == "fDenyTSConnections":
                 return "    fDenyTSConnections    REG_DWORD    0x0\n"
             if val == "UserAuthentication":
@@ -191,7 +190,7 @@ def test_check_windows_with_canned_output(monkeypatch):
             "host.account.guest_enabled", "host.account.no_password_required",
             "host.bitlocker.off", "host.service.unquoted_path",
             "host.updates.stale"} <= checks
-    assert [x for x in f if x.check == "host.autologon"][0].severity == "high"
+    assert next(x for x in f if x.check == "host.autologon").severity == "high"
     assert all("hunter2" not in x.title + x.detail for x in f)  # never leak secrets
 
 

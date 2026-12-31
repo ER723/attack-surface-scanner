@@ -5,10 +5,11 @@ import threading
 
 import pytest
 
-from asm import ports as P, report
+from asm import ports as P
+from asm import report
+from asm.cli import main
 from asm.scanner import Options, run_scan
 from asm.scope import Scope, ScopeError
-from asm.cli import main
 
 
 # ---------------- scope ----------------

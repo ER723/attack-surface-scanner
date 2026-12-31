@@ -6,10 +6,12 @@ falls back to the standard library resolver (A/AAAA only) otherwise.
 from __future__ import annotations
 
 import concurrent.futures as cf
+import logging
 import socket
 
 from .models import Finding
-from .scope import Scope
+
+log = logging.getLogger("asm")
 
 try:  # optional dependency
     import dns.exception
@@ -20,20 +22,12 @@ try:  # optional dependency
 except Exception:  # pragma: no cover
     HAVE_DNSPYTHON = False
 
-BUILTIN_WORDS = (
-    "www mail smtp imap pop ftp sftp ns1 ns2 vpn remote dev test staging stage "
-    "qa uat api app portal admin intranet internal git gitlab jenkins ci build "
-    "grafana kibana prometheus monitor status jira wiki docs help support shop "
-    "store blog cdn static assets media img auth sso login id owa webmail "
-    "autodiscover db sql mysql postgres redis mongo elastic backup old new beta "
-    "demo sandbox proxy gateway fw firewall rdp ssh bastion jump files share "
-    "cloud s3 dashboard console crm erp hr m mobile secure"
-).split()
+BUILTIN_WORDS = ["www", "mail", "smtp", "imap", "pop", "ftp", "sftp", "ns1", "ns2", "vpn", "remote", "dev", "test", "staging", "stage", "qa", "uat", "api", "app", "portal", "admin", "intranet", "internal", "git", "gitlab", "jenkins", "ci", "build", "grafana", "kibana", "prometheus", "monitor", "status", "jira", "wiki", "docs", "help", "support", "shop", "store", "blog", "cdn", "static", "assets", "media", "img", "auth", "sso", "login", "id", "owa", "webmail", "autodiscover", "db", "sql", "mysql", "postgres", "redis", "mongo", "elastic", "backup", "old", "new", "beta", "demo", "sandbox", "proxy", "gateway", "fw", "firewall", "rdp", "ssh", "bastion", "jump", "files", "share", "cloud", "s3", "dashboard", "console", "crm", "erp", "hr", "m", "mobile", "secure"]
 
 
 def _lookup_a(name: str) -> list[str]:
     try:
-        return sorted({i[4][0] for i in socket.getaddrinfo(
+        return sorted({str(i[4][0]) for i in socket.getaddrinfo(
             name, None, proto=socket.IPPROTO_TCP)})
     except socket.gaierror:
         return []
@@ -71,7 +65,7 @@ def _txt(resolver, name: str) -> list[str]:
         return []
 
 
-def check_domain(domain: str, scope: Scope, timeout: float = 5.0) -> list[Finding]:
+def check_domain(domain: str, timeout: float = 5.0) -> list[Finding]:
     """Email-auth and DNS posture checks for an apex domain."""
     f: list[Finding] = []
     if not HAVE_DNSPYTHON:
@@ -122,10 +116,10 @@ def check_domain(domain: str, scope: Scope, timeout: float = 5.0) -> list[Findin
                         "Restrict AXFR to secondary nameservers.",
                         {"nameserver": nsname}))
                     break
-                except Exception:
-                    continue
-    except Exception:
-        pass
+                except (dns.exception.DNSException, OSError, EOFError, ValueError):
+                    continue  # refused / timed out / not a zone: expected
+    except (dns.exception.DNSException, OSError):
+        log.debug("NS lookup for %s failed; skipping AXFR test", domain)
     return f
 
 

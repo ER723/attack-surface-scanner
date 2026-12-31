@@ -8,7 +8,8 @@ import os
 import sys
 import time
 
-from . import __version__, ports as P, report
+from . import __version__, report
+from . import ports as P
 from .models import SEV_RANK, SEVERITIES
 from .scanner import Options, run_scan
 from .scope import Scope, ScopeError

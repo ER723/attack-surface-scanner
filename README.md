@@ -2,6 +2,13 @@
 
 [![tests](https://github.com/ER723/attack-surface-scanner/actions/workflows/ci.yml/badge.svg)](https://github.com/ER723/attack-surface-scanner/actions/workflows/ci.yml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![detection rules](https://github.com/ER723/attack-surface-scanner/actions/workflows/detection-rules.yml/badge.svg)](https://github.com/ER723/attack-surface-scanner/actions/workflows/detection-rules.yml)
+[![ruff](https://github.com/ER723/attack-surface-scanner/actions/workflows/ruff.yml/badge.svg)](https://github.com/ER723/attack-surface-scanner/actions/workflows/ruff.yml)
+[![bandit](https://github.com/ER723/attack-surface-scanner/actions/workflows/bandit.yml/badge.svg)](https://github.com/ER723/attack-surface-scanner/actions/workflows/bandit.yml)
+[![semgrep](https://github.com/ER723/attack-surface-scanner/actions/workflows/semgrep.yml/badge.svg)](https://github.com/ER723/attack-surface-scanner/actions/workflows/semgrep.yml)
+[![gitleaks](https://github.com/ER723/attack-surface-scanner/actions/workflows/gitleaks.yml/badge.svg)](https://github.com/ER723/attack-surface-scanner/actions/workflows/gitleaks.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/ER723/attack-surface-scanner/badge)](https://scorecard.dev/viewer/?uri=github.com/ER723/attack-surface-scanner)
+[![Dependabot](https://img.shields.io/badge/dependabot-enabled-025e8c?logo=dependabot)](https://github.com/ER723/attack-surface-scanner/security/dependabot)
 
 Find and track exposure on networks and systems you own: DNS, ports, TLS and HTTP checks, plus a read-only host audit for Linux, macOS and Windows. Built for defenders, to inventory exposed services, spot misconfigurations and see what changed since the last scan. Pure Python standard library (optional dnspython for richer DNS checks), no root required.
 
@@ -110,7 +117,33 @@ and only addresses that accept a connection or reply to ping count as alive.
 ## Development
 
 ```bash
-pip install pytest dnspython && pytest -q
+pip install -r requirements-test.txt && pytest -q
+```
+
+## Quality & security checks
+
+Every push runs these (each has its own badge above):
+
+| Check | What it covers |
+|---|---|
+| `ci` | Unit tests on Linux, macOS and Windows, Python 3.9 and 3.12 |
+| `detection rules` | One positive and (mostly) one negative fixture per detection rule, plus a meta-test that fails if a rule ID has no test |
+| `ruff` | Lint, plus `mypy` type checking |
+| `bandit` | Python security linter |
+| `semgrep` | Static analysis (`p/python`, `p/security-audit`), SARIF uploaded to code scanning |
+| `gitleaks` | Secret scan over the whole git history (fake test fixtures are allow-listed in `.gitleaks.toml`) |
+| `scorecard` | OpenSSF Scorecard supply-chain posture |
+| CodeQL, Dependabot | Enabled in the repository's security settings |
+
+Findings that are intentional for a scanner (probing legacy TLS, an unverified
+handshake to inspect a target's certificate, `ping`/`ip` subprocess calls with
+fixed arguments) carry an inline `# nosemgrep` / `# nosec` comment saying why.
+
+Run the same checks locally:
+
+```bash
+pip install -r requirements-test.txt -r requirements-lint.txt
+pytest -q && ruff check . && mypy && bandit -r asm -c pyproject.toml
 ```
 
 ## License

@@ -6,7 +6,8 @@ import logging
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
-from . import discovery, dnsrecon, httpcheck, ports as P, tlscheck
+from . import discovery, dnsrecon, httpcheck, tlscheck
+from . import ports as P
 from .models import Finding, ScanResult
 from .scope import Scope, resolve
 
@@ -58,7 +59,7 @@ def run_scan(scope: Scope | None, opt: Options) -> ScanResult:
     for d in scope.domains:
         if d == "localhost":
             continue
-        res.findings += dnsrecon.check_domain(d, scope)
+        res.findings += dnsrecon.check_domain(d)
         if opt.subdomains:
             subs = dnsrecon.enumerate_subdomains(d, opt.wordlist)
             for fq, ips in subs.items():

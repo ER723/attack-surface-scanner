@@ -1,13 +1,11 @@
 import socket
 import sys
-import time
 
 import pytest
 
 from asm import discovery as D
 from asm.scanner import Options, run_scan
 from asm.scope import Scope
-
 
 
 @pytest.fixture()

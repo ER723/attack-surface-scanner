@@ -6,3 +6,9 @@ asm-output/
 build/
 dist/
 .venv/
+.ruff_cache/
+.mypy_cache/
+.coverage
+coverage.xml
+semgrep.sarif
+results.sarif

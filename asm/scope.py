@@ -28,7 +28,7 @@ class Scope:
     hosts: list[str] = field(default_factory=list)  # single IPs / hostnames
 
     @classmethod
-    def parse(cls, entries: list[str]) -> "Scope":
+    def parse(cls, entries: list[str]) -> Scope:
         s = cls()
         for raw in entries:
             e = raw.strip()
@@ -47,18 +47,18 @@ class Scope:
                 s.hosts.append(e)
             except ScopeError:
                 raise
-            except ValueError:
+            except ValueError as exc:
                 if e.startswith("*."):
                     e = e[2:]
                 if not _DOMAIN_RE.match(e) and e != "localhost":
-                    raise ScopeError(f"invalid scope entry: {raw!r}")
+                    raise ScopeError(f"invalid scope entry: {raw!r}") from exc
                 s.domains.append(e.lower())
         if not (s.domains or s.networks or s.hosts):
             raise ScopeError("scope is empty")
         return s
 
     @classmethod
-    def from_file(cls, path: str) -> "Scope":
+    def from_file(cls, path: str) -> Scope:
         with open(path, encoding="utf-8") as fh:
             return cls.parse(fh.read().splitlines())
 
@@ -125,4 +125,4 @@ def resolve(host: str) -> list[str]:
         infos = socket.getaddrinfo(host, None, proto=socket.IPPROTO_TCP)
     except socket.gaierror:
         return []
-    return sorted({i[4][0] for i in infos})
+    return sorted({str(i[4][0]) for i in infos})

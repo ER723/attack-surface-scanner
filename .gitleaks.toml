@@ -1,0 +1,9 @@
+title = "attack-surface-scanner gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Fake secrets used only as test fixtures (the host audit must never leak them)."
+paths = ['''tests/.*''']
+regexes = ['''hunter2''', '''-----BEGIN OPENSSH PRIVATE KEY-----\\nabc''']
