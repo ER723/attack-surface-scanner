@@ -3,7 +3,7 @@
 [![CI](https://img.shields.io/github/actions/workflow/status/ER723/attack-surface-scanner/ci.yml?branch=main&label=CI&logo=github)](https://github.com/ER723/attack-surface-scanner/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Detection Rule Tests](https://img.shields.io/github/actions/workflow/status/ER723/attack-surface-scanner/detection-rules.yml?branch=main&label=Detection%20Rule%20Tests&logo=github)](https://github.com/ER723/attack-surface-scanner/actions/workflows/detection-rules.yml)
-[![Ruff](https://img.shields.io/github/actions/workflow/status/ER723/attack-surface-scanner/ruff.yml?branch=main&label=Ruff&logo=ruff)](https://github.com/ER723/attack-surface-scanner/actions/workflows/ruff.yml)
+[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![Bandit](https://img.shields.io/github/actions/workflow/status/ER723/attack-surface-scanner/bandit.yml?branch=main&label=Bandit&logo=github)](https://github.com/ER723/attack-surface-scanner/actions/workflows/bandit.yml)
 [![Semgrep](https://img.shields.io/github/actions/workflow/status/ER723/attack-surface-scanner/semgrep.yml?branch=main&label=Semgrep&logo=semgrep)](https://github.com/ER723/attack-surface-scanner/actions/workflows/semgrep.yml)
 [![Gitleaks](https://img.shields.io/github/actions/workflow/status/ER723/attack-surface-scanner/gitleaks.yml?branch=main&label=Gitleaks&logo=github)](https://github.com/ER723/attack-surface-scanner/actions/workflows/gitleaks.yml)
