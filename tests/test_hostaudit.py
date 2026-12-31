@@ -230,3 +230,8 @@ def test_sudo_classification():
     assert c("/usr/bin/systemctl restart *") == "medium"  # wildcard + risky
     assert c("/usr/bin/tail -f /var/log/*") == "medium"   # wildcard
     assert c("/usr/bin/uptime, ALL") == "high"
+
+
+def test_parse_tasklist_ignores_nul_bytes():
+    # Found by the fuzz harness: csv.reader raised on NUL under Python 3.9/3.10.
+    assert H.parse_tasklist('"a.exe",\x00"1"\n"b.exe","2"\n') == {"1": "a.exe", "2": "b.exe"}

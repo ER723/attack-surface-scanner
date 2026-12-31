@@ -570,7 +570,8 @@ def parse_tasklist(text: str) -> dict[str, str]:
     """`tasklist /fo csv /nh` -> {pid: image name}"""
     import csv
     names = {}
-    for row in csv.reader(text.splitlines()):
+    # Python < 3.11 raises csv.Error on NUL bytes; they are never valid here.
+    for row in csv.reader(text.replace("\x00", "").splitlines()):
         if len(row) >= 2:
             names[row[1]] = row[0]
     return names
