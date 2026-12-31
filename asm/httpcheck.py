@@ -63,8 +63,8 @@ def _request(host: str, port: int, tls: bool, method: str, path: str,
     conn: http.client.HTTPConnection
     if tls:
         ctx = ssl.create_default_context()
-        ctx.check_hostname = False
-        ctx.verify_mode = ssl.CERT_NONE
+        ctx.check_hostname = False  # NOSONAR - intentional: the scanner inspects whatever certificate a target presents
+        ctx.verify_mode = ssl.CERT_NONE  # NOSONAR - intentional: the scanner inspects whatever certificate a target presents
         # Deliberately unverified: this probes whatever the target presents.
         conn = http.client.HTTPSConnection(  # nosemgrep: httpsconnection-detected
             host, port, timeout=timeout, context=ctx)
@@ -116,7 +116,7 @@ def check_http(host: str, port: int, tls: bool, hostname: str | None = None,
 
     for h in ("server", "x-powered-by", "x-aspnet-version", "x-generator"):
         v = hdr.get(h)
-        if v and re.search(r"\d+\.\d+", v):
+        if v and re.search(r"\d{1,9}\.\d", v):
             out.append(Finding("http.version_disclosure", "info", tgt,
                                f"Version disclosed in {h} header", v,
                                "Remove version details from response headers.",

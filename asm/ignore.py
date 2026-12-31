@@ -75,7 +75,7 @@ def parse(text: str) -> list[Rule]:
 
 def load(path: str) -> list[Rule]:
     try:
-        with open(path, encoding="utf-8") as fh:
+        with open(path, encoding="utf-8") as fh:  # NOSONAR - path is an operator-supplied CLI argument, not untrusted input
             return parse(fh.read())
     except OSError as e:
         raise IgnoreError(f"cannot read ignore file: {e}") from None

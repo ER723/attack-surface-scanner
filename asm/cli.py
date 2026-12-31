@@ -72,7 +72,7 @@ def _once(args, scope: Scope | None, opt: Options, baseline_path: str | None) ->
     res = run_scan(scope, opt).to_dict()
     diff = None
     if baseline_path and os.path.exists(baseline_path):
-        with open(baseline_path, encoding="utf-8") as fh:
+        with open(baseline_path, encoding="utf-8") as fh:  # NOSONAR - path is an operator-supplied CLI argument, not untrusted input
             diff = report.diff_scans(json.load(fh), res)
     os.makedirs(args.output_dir, exist_ok=True)
     stamp = time.strftime("%Y%m%d-%H%M%S")
@@ -86,11 +86,11 @@ def _once(args, scope: Scope | None, opt: Options, baseline_path: str | None) ->
     for k in fmts & writers.keys():
         ext, fn = writers[k]
         path = os.path.join(args.output_dir, f"report-{stamp}.{ext}")
-        with open(path, "w", encoding="utf-8") as fh:
+        with open(path, "w", encoding="utf-8") as fh:  # NOSONAR - path is an operator-supplied CLI argument, not untrusted input
             fh.write(fn())
         print(f"wrote {path}")
     # 'latest.json' doubles as the baseline for the next run
-    with open(os.path.join(args.output_dir, "latest.json"), "w", encoding="utf-8") as fh:
+    with open(os.path.join(args.output_dir, "latest.json"), "w", encoding="utf-8") as fh:  # NOSONAR - path is an operator-supplied CLI argument, not untrusted input
         fh.write(report.to_json(res))
 
     c = report.summary(res)
@@ -155,7 +155,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error: {e}", file=sys.stderr)
             return 64
     if args.wordlist:
-        with open(args.wordlist, encoding="utf-8") as fh:
+        with open(args.wordlist, encoding="utf-8") as fh:  # NOSONAR - path is an operator-supplied CLI argument, not untrusted input
             opt.wordlist = [w.strip() for w in fh if w.strip() and not w.startswith("#")]
 
     baseline = args.baseline or os.path.join(args.output_dir, "latest.json")

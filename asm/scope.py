@@ -59,7 +59,7 @@ class Scope:
 
     @classmethod
     def from_file(cls, path: str) -> Scope:
-        with open(path, encoding="utf-8") as fh:
+        with open(path, encoding="utf-8") as fh:  # NOSONAR - path is an operator-supplied CLI argument, not untrusted input
             return cls.parse(fh.read().splitlines())
 
     # ---- membership -------------------------------------------------

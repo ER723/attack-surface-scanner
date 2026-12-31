@@ -18,13 +18,13 @@ def _connect(host: str, port: int, timeout: float, ctx: ssl.SSLContext,
 def _supports(host: str, port: int, timeout: float, version: ssl.TLSVersion,
               sni: str | None) -> bool:
     ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-    ctx.check_hostname = False
-    ctx.verify_mode = ssl.CERT_NONE
+    ctx.check_hostname = False  # NOSONAR - intentional: the scanner inspects whatever certificate a target presents
+    ctx.verify_mode = ssl.CERT_NONE  # NOSONAR - intentional: the scanner inspects whatever certificate a target presents
     try:
         ctx.minimum_version = version
         ctx.maximum_version = version
         # Needed to probe whether a server still accepts legacy TLS (detection only).
-        ctx.set_ciphers("ALL:@SECLEVEL=0")  # nosemgrep: no-set-ciphers
+        ctx.set_ciphers("ALL:@SECLEVEL=0")  # nosemgrep: no-set-ciphers  # NOSONAR - intentional: probes whether legacy TLS is still accepted
     except (ssl.SSLError, ValueError):
         return False  # local OpenSSL cannot test this version
     try:
@@ -42,8 +42,8 @@ def check_tls(host: str, port: int, sni: str | None = None,
 
     # 1) Handshake without verification, to inspect whatever is presented.
     ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-    ctx.check_hostname = False
-    ctx.verify_mode = ssl.CERT_NONE
+    ctx.check_hostname = False  # NOSONAR - intentional: the scanner inspects whatever certificate a target presents
+    ctx.verify_mode = ssl.CERT_NONE  # NOSONAR - intentional: the scanner inspects whatever certificate a target presents
     try:
         _ver, cipher, _, _der = _connect(host, port, timeout, ctx, sni)
     except (OSError, ssl.SSLError):

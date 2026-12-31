@@ -12,7 +12,7 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with: { python-version: "3.12" }
-      - run: pip install -r requirements-test.txt
+      - run: "pip install --only-binary :all: -r requirements-test.txt"
       # Every rule must fire on its positive fixture, stay silent on the
       # negative one, and be referenced by a test (meta-test).
       - run: pytest -q tests/test_detection_rules.py
