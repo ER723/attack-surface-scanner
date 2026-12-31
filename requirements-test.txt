@@ -1,4 +1,4 @@
 # Ranges (not pins): pip must pick a pytest that supports each CI Python (3.9+).
-pytest>=8
-pytest-cov>=5
+pytest>=9.2.0
+pytest-cov>=7.1.0
 dnspython>=2.4
