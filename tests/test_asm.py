@@ -157,3 +157,11 @@ def test_diff_does_not_call_suppressed_findings_resolved():
     assert d["resolved_findings"] == []
     new["suppressed"] = []                 # genuinely gone -> resolved
     assert [f["check"] for f in report.diff_scans(old, new)["resolved_findings"]] == ["a"]
+
+
+def test_parse_ports_rejects_huge_range_without_expanding():
+    # Found by the fuzz harness: a huge range used to be expanded in memory before validation.
+    with pytest.raises(ValueError):
+        P.parse_ports("1-999999999999")
+    with pytest.raises(ValueError):
+        P.parse_ports("0-80")

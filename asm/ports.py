@@ -91,7 +91,10 @@ def parse_ports(spec: str) -> list[int]:
         part = raw_part.strip()
         if "-" in part:
             a, b = part.split("-", 1)
-            ports.update(range(int(a), int(b) + 1))
+            lo, hi = int(a), int(b)
+            if lo < 1 or hi > 65535:  # check before expanding: '1-999999999999' must not eat memory
+                raise ValueError(f"invalid ports: {part}")
+            ports.update(range(lo, hi + 1))
         elif part:
             ports.add(int(part))
     bad = [p for p in ports if not 1 <= p <= 65535]
