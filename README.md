@@ -13,7 +13,7 @@
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/19114/badge)](https://www.bestpractices.dev/projects/19114)
 [![Dependabot](https://img.shields.io/badge/Dependabot-enabled-025e8c?logo=dependabot)](https://github.com/ER723/attack-surface-scanner/security/dependabot)
 [![Quality gate status](https://sonarqube.us/api/project_badges/measure?project=ER723_attack-surface-scanner&metric=alert_status)](https://sonarqube.us/summary/new_code?id=ER723_attack-surface-scanner)
-[![RepoGrade](https://www.repo-grade.com/api/badge/er723/attack-surface-scanner?v=2)](https://www.repo-grade.com/report/er723/attack-surface-scanner)
+[![RepoGrade](https://www.repo-grade.com/api/badge/er723/attack-surface-scanner?v=3)](https://www.repo-grade.com/report/er723/attack-surface-scanner)
 
 Find and track exposure on networks and systems you own: DNS, ports, TLS and HTTP checks, plus a read-only host audit for Linux, macOS and Windows. Built for defenders, to inventory exposed services, spot misconfigurations and see what changed since the last scan. Pure Python standard library (optional dnspython for richer DNS checks), no root required.
 
