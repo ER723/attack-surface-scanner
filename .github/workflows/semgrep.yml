@@ -20,7 +20,7 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with: { python-version: "3.12" }
-      - run: "pip install --require-hashes --no-deps -r requirements-semgrep.txt"
+      - run: "pip install --require-hashes --only-binary :all: --no-deps -r requirements-semgrep.txt"
       # Excluded rules are maintainability false positives on this code base
       # (ipaddress properties are attributes; dataclass/lambda parse noise;
       # implicit string concatenation inside f-string report templates).
