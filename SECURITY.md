@@ -32,7 +32,9 @@ are responsible for how you use it.
 ## Reporting a vulnerability in asm-scanner
 
 Please report security problems privately rather than in a public issue. Use
-GitHub's **Report a vulnerability** option on the repository's **Security** tab.
+GitHub's **Report a vulnerability** option on the repository's **Security** tab,
+or go straight to the private form:
+<https://github.com/ER723/attack-surface-scanner/security/advisories/new>
 Include the version, what you found, and steps to reproduce.
 
 You can expect an acknowledgement within a few days. Fixes are made on the
