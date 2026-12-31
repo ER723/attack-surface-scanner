@@ -57,3 +57,8 @@ exclude_dirs = ["tests", ".venv"]
 python_version = "3.10"
 ignore_missing_imports = true
 files = ["asm"]
+
+[tool.uv]
+# The lockfile covers Python 3.11+, where patched dnspython/pytest exist.
+# The package itself still supports 3.9+ and CI tests it there.
+environments = ["python_full_version >= '3.11'"]
