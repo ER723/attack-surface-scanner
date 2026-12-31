@@ -1,6 +1,6 @@
 """Fuzz harness for the text parsers (Atheris / libFuzzer).
 
-Run locally:  pip install atheris && python fuzz/fuzz_parsers.py
+Run locally:  pip install atheris && PYTHONPATH=. python fuzz/fuzz_parsers.py
 The parsers must never raise anything except ValueError on hostile input.
 `fuzz_one` is plain Python, so tests/test_fuzz_smoke.py can call it without Atheris.
 """
@@ -37,6 +37,7 @@ def fuzz_one(data: bytes) -> None:
 def main() -> None:
     import atheris
 
+    atheris.instrument_all()
     atheris.Setup(sys.argv, fuzz_one)
     atheris.Fuzz()
 

@@ -1,0 +1,24 @@
+name: fuzzing
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 5 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "3.12" }
+      - run: "pip install --require-hashes --only-binary :all: --no-deps -r requirements-fuzz.txt"
+      - name: Fuzz the parsers for 60 seconds
+        env:
+          PYTHONPATH: .
+        run: python fuzz/fuzz_parsers.py -max_total_time=60
