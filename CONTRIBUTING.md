@@ -33,6 +33,16 @@ bandit -r asm -c pyproject.toml
   handshake used to inspect certificates) carry an inline comment saying why.
   Please do the same rather than disabling a rule globally.
 
+## Code style
+
+- Formatting and linting are enforced by `ruff` (rules and line length are in
+  `pyproject.toml`); run `ruff check .` before pushing.
+- Use type hints on new functions; `mypy` must stay clean.
+- Keep code compatible with Python 3.9 (use `from __future__ import annotations`
+  for modern type syntax).
+- Prefer small, pure parsing functions that can be tested without root or a
+  network; mock system calls in tests.
+
 ## Pull requests
 
 Keep them focused, describe what changed and why, and mention how you tested it.

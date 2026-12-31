@@ -8,8 +8,14 @@ version = "1.0.0"
 description = "Automated attack surface scanner: DNS, ports, TLS, HTTP exposure, diff-based monitoring"
 readme = "README.md"
 requires-python = ">=3.9"
+authors = [{ name = "Anggasukmana Adisastra" }]
 license = { text = "MIT" }
 dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/ER723/attack-surface-scanner"
+Repository = "https://github.com/ER723/attack-surface-scanner"
+Issues = "https://github.com/ER723/attack-surface-scanner/issues"
 
 [project.optional-dependencies]
 dns = ["dnspython>=2.4"]
