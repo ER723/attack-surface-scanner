@@ -28,3 +28,22 @@ jobs:
         with: { python-version: "${{ matrix.python }}" }
       - run: "pip install --require-hashes --only-binary :all: --no-deps -r requirements-test.txt"
       - run: pytest -q
+
+  quality:
+    name: lint, type check and coverage
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "3.12" }
+      - name: Install lint tools
+        run: "pip install --require-hashes --only-binary :all: --no-deps -r requirements-lint.txt"
+      - name: Install test tools
+        run: "pip install --require-hashes --only-binary :all: --no-deps -r requirements-test.txt"
+      - name: Lint (ruff)
+        run: ruff check .
+      - name: Type check (mypy)
+        run: mypy
+      - name: Tests with coverage
+        run: pytest -q --cov=asm --cov-report=term-missing --cov-report=xml
