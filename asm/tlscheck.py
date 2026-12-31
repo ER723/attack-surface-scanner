@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import socket
 import ssl
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from .models import Finding
 
@@ -79,8 +79,8 @@ def check_tls(host: str, port: int, sni: str | None = None,
     if cert:
         try:
             exp = datetime.fromtimestamp(
-                ssl.cert_time_to_seconds(cert["notAfter"]), timezone.utc)
-            days = (exp - datetime.now(timezone.utc)).days
+                ssl.cert_time_to_seconds(cert["notAfter"]), UTC)
+            days = (exp - datetime.now(UTC)).days
             if days < 0:
                 pass  # reported above
             elif days <= 14:

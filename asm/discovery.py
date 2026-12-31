@@ -101,5 +101,5 @@ def discover(ips: list[str], ports: list[int] | None = None,
                 return True
             return icmp and icmp_alive(ip, timeout)   # None, or refused in flood
 
-        flags = list(ex.map(decide, zip(ips, states)))
-    return [ip for ip, ok in zip(ips, flags) if ok]
+        flags = list(ex.map(decide, zip(ips, states, strict=False)))
+    return [ip for ip, ok in zip(ips, flags, strict=False) if ok]

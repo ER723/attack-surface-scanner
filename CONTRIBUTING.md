@@ -55,7 +55,7 @@ mypy
 bandit -r asm -c pyproject.toml
 ```
 
-- Python 3.9+ must keep working (the CI matrix runs 3.9 and 3.12 on Linux,
+- Python 3.11+ must keep working (the CI matrix runs 3.11 and 3.12 on Linux,
   macOS and Windows).
 - The scanner uses only the standard library; `dnspython` is optional. Please
   don't add runtime dependencies without discussing it first.
@@ -72,8 +72,7 @@ bandit -r asm -c pyproject.toml
   `pyproject.toml`); run `ruff check .` before pushing.
 - Follow PEP 8 conventions; `ruff` checks them.
 - Use type hints on new functions; `mypy` must stay clean.
-- Keep code compatible with Python 3.9 (use `from __future__ import annotations`
-  for modern type syntax).
+- Target Python 3.11+ (modern syntax such as `X | None` and `list[str]` is fine).
 - Prefer small, pure parsing functions that can be tested without root or a
   network; mock system calls in tests.
 

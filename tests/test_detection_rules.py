@@ -14,7 +14,7 @@ import re
 import ssl
 import stat
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -212,13 +212,13 @@ def test_tls_verification_failures(monkeypatch, message, rule):
 
 @pytest.mark.parametrize("days,rule", [(5, "tls.expiring_soon"), (20, "tls.expiring")])
 def test_tls_expiry_horizon(monkeypatch, days, rule):
-    end = datetime.now(timezone.utc) + timedelta(days=days, hours=1)
+    end = datetime.now(UTC) + timedelta(days=days, hours=1)
     _tls(monkeypatch, cert={"notAfter": _stamp(end)})
     assert rule in ids(tlscheck.check_tls("h.test", 443))
 
 
 def test_tls_long_lived_cert_and_strong_cipher_are_clean(monkeypatch):
-    end = datetime.now(timezone.utc) + timedelta(days=200)
+    end = datetime.now(UTC) + timedelta(days=200)
     _tls(monkeypatch, cert={"notAfter": _stamp(end)})
     assert tlscheck.check_tls("h.test", 443) == []
 

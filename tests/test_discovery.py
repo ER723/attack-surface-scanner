@@ -48,7 +48,7 @@ def test_real_closed_port_is_refused():
 
 def test_timeouts_and_unreachable_mean_dead(monkeypatch):
     def fake(addr, timeout=None):
-        raise socket.timeout("timed out")
+        raise TimeoutError("timed out")
     monkeypatch.setattr(D.socket, "create_connection", fake)
     assert D.tcp_state("10.9.9.9", [80, 443], 0.1) is None
     assert not D.tcp_alive("10.9.9.9", [80, 443], 0.1)

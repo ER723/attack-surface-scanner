@@ -4,7 +4,7 @@ from __future__ import annotations
 import concurrent.futures as cf
 import logging
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from . import discovery, dnsrecon, httpcheck, tlscheck
 from . import ports as P
@@ -34,7 +34,7 @@ class Options:
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 def run_scan(scope: Scope | None, opt: Options) -> ScanResult:

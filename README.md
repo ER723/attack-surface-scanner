@@ -130,7 +130,7 @@ Every push runs these (each has its own badge above):
 
 | Check | What it covers |
 |---|---|
-| `ci` | Unit tests on Linux, macOS and Windows, Python 3.9 and 3.12 |
+| `ci` | Unit tests on Linux, macOS and Windows, Python 3.11 and 3.12 |
 | `detection rules` | One positive and (mostly) one negative fixture per detection rule, plus a meta-test that fails if a rule ID has no test |
 | `ruff` | Lint, plus `mypy` type checking |
 | `bandit` | Python security linter |
