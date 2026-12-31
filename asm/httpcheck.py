@@ -62,7 +62,7 @@ def _request(host: str, port: int, tls: bool, method: str, path: str,
              timeout: float, host_header: str | None):
     conn: http.client.HTTPConnection
     if tls:
-        ctx = ssl.create_default_context()
+        ctx = ssl.create_default_context()  # NOSONAR - intentional: unverified handshake to inspect the target's certificate
         ctx.check_hostname = False  # NOSONAR - intentional: the scanner inspects whatever certificate a target presents
         ctx.verify_mode = ssl.CERT_NONE  # NOSONAR - intentional: the scanner inspects whatever certificate a target presents
         # Deliberately unverified: this probes whatever the target presents.

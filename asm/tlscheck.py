@@ -17,7 +17,7 @@ def _connect(host: str, port: int, timeout: float, ctx: ssl.SSLContext,
 
 def _supports(host: str, port: int, timeout: float, version: ssl.TLSVersion,
               sni: str | None) -> bool:
-    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)  # NOSONAR - intentional: unverified handshake to inspect the target's certificate
     ctx.check_hostname = False  # NOSONAR - intentional: the scanner inspects whatever certificate a target presents
     ctx.verify_mode = ssl.CERT_NONE  # NOSONAR - intentional: the scanner inspects whatever certificate a target presents
     try:
@@ -41,7 +41,7 @@ def check_tls(host: str, port: int, sni: str | None = None,
     out: list[Finding] = []
 
     # 1) Handshake without verification, to inspect whatever is presented.
-    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)  # NOSONAR - intentional: unverified handshake to inspect the target's certificate
     ctx.check_hostname = False  # NOSONAR - intentional: the scanner inspects whatever certificate a target presents
     ctx.verify_mode = ssl.CERT_NONE  # NOSONAR - intentional: the scanner inspects whatever certificate a target presents
     try:

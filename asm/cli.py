@@ -74,7 +74,7 @@ def _once(args, scope: Scope | None, opt: Options, baseline_path: str | None) ->
     if baseline_path and os.path.exists(baseline_path):
         with open(baseline_path, encoding="utf-8") as fh:  # NOSONAR - path is an operator-supplied CLI argument, not untrusted input
             diff = report.diff_scans(json.load(fh), res)
-    os.makedirs(args.output_dir, exist_ok=True)
+    os.makedirs(args.output_dir, exist_ok=True)  # NOSONAR - output dir is an operator-supplied CLI argument
     stamp = time.strftime("%Y%m%d-%H%M%S")
     fmts = {x.strip() for x in args.format.split(",")}
     writers = {
