@@ -2,7 +2,7 @@
 
 Thanks for helping improve asm-scanner. This is a defensive tool: please only
 propose changes that keep it that way (no exploitation, no credential guessing).
-See [SECURITY.md](SECURITY.md) for the responsible-use policy and how to report
+Please follow the [Code of Conduct](CODE_OF_CONDUCT.md). See [SECURITY.md](SECURITY.md) for the responsible-use policy and how to report
 a vulnerability privately.
 
 ## Setup
@@ -12,6 +12,20 @@ python3 -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements-test.txt -r requirements-lint.txt
 ```
+
+## Running tests
+
+```bash
+pytest -q                                   # the whole suite
+pytest -q tests/test_detection_rules.py     # only the detection rules
+pytest -q -k sudo                           # tests matching a keyword
+pytest -q --cov=asm --cov-report=term       # with coverage
+```
+
+Tests never touch the network or the real system: system commands, sockets
+and files are mocked, so the suite runs the same on Linux, macOS and Windows
+and needs no root. Tests that depend on POSIX file modes are skipped on
+Windows.
 
 ## Before you open a pull request
 
